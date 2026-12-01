@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 820" width="1120" height="820" font-family="'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', sans-serif">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-size: 22px; font-weight: bold; fill: #0f172a; }
+      .subtitle { font-size: 13px; fill: #64748b; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.8; rx: 6; ry: 6; }
+      .header-core { fill: #dbeafe; stroke: #334155; stroke-width: 1.8; }
+      .header-abstract { fill: #fef3c7; stroke: #334155; stroke-width: 1.8; }
+      .header-sub { fill: #dcfce7; stroke: #334155; stroke-width: 1.8; }
+      .header-enum { fill: #f3e8ff; stroke: #334155; stroke-width: 1.8; }
+      .class-name { font-size: 15px; font-weight: bold; fill: #0f172a; text-anchor: middle; }
+      .stereotype { font-size: 11px; font-style: italic; fill: #475569; text-anchor: middle; }
+      .member { font-size: 12.5px; fill: #1e293b; font-family: 'Consolas', 'Courier New', monospace; }
+      .divider { stroke: #cbd5e1; stroke-width: 1.2; }
+      .line-inherit { stroke: #334155; stroke-width: 1.8; fill: none; }
+      .line-dep { stroke: #475569; stroke-width: 1.6; stroke-dasharray: 6, 4; fill: none; }
+      .line-comp { stroke: #334155; stroke-width: 1.8; fill: none; }
+      .rel-label { font-size: 11.5px; fill: #334155; font-weight: bold; background: #f8fafc; }
+    </style>
+
+    <!-- 상속 화살표 (빈 삼각형) -->
+    <marker id="inherit-arrow" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto">
+      <polygon points="1,1 13,7 1,13" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+    </marker>
+
+    <!-- 의존 화살표 (열린 화살표) -->
+    <marker id="dep-arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <polyline points="1,1 11,6 1,11" fill="none" stroke="#475569" stroke-width="1.8"/>
+    </marker>
+
+    <!-- 합성 다이아몬드 (채워진 마름모) -->
+    <marker id="comp-diamond" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="14" markerHeight="10" orient="auto">
+      <polygon points="1,5 8,1 15,5 8,9" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+    </marker>
+  </defs>
+
+  <!-- 배경 -->
+  <rect width="1120" height="820" class="bg"/>
+
+  <!-- 타이틀 -->
+  <text x="40" y="42" class="title">쿠키런 DeltaTime C# 클래스 다이어그램</text>
+  <text x="40" y="64" class="subtitle">프레임 독립적 이동 및 객체지향 상호작용 구조 (+ public, - private, # protected)</text>
+
+  <!-- ==================== 1. GameTimer ==================== -->
+  <g transform="translate(40, 100)">
+    <rect width="260" height="165" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 254 0 Q 260 0 260 6 L 260 36 L 0 36 Z" class="header-core"/>
+    <text x="130" y="23" class="class-name">GameTimer</text>
+    <line x1="0" y1="36" x2="260" y2="36" class="divider"/>
+    <text x="12" y="58" class="member">- Stopwatch _stopwatch</text>
+    <text x="12" y="78" class="member">- double _lastTime</text>
+    <text x="12" y="98" class="member">+ float DeltaTime</text>
+    <line x1="0" y1="110" x2="260" y2="110" class="divider"/>
+    <text x="12" y="132" class="member">+ void Start()</text>
+    <text x="12" y="152" class="member">+ void Update()</text>
+  </g>
+
+  <!-- ==================== 2. Cookie ==================== -->
+  <g transform="translate(40, 350)">
+    <rect width="340" height="340" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 334 0 Q 340 0 340 6 L 340 36 L 0 36 Z" class="header-core"/>
+    <text x="170" y="23" class="class-name">Cookie</text>
+    <line x1="0" y1="36" x2="340" y2="36" class="divider"/>
+    <text x="12" y="58" class="member">+ string Name</text>
+    <text x="12" y="78" class="member">+ float MoveSpeed</text>
+    <text x="12" y="98" class="member">+ float MaxHp</text>
+    <text x="12" y="118" class="member">+ float CurrentHp</text>
+    <text x="12" y="138" class="member">+ float HpDrainPerSecond</text>
+    <text x="12" y="158" class="member">+ float PositionX</text>
+    <text x="12" y="178" class="member">+ float PositionY</text>
+    <text x="12" y="198" class="member">+ bool IsDead</text>
+    <line x1="0" y1="210" x2="340" y2="210" class="divider"/>
+    <text x="12" y="232" class="member">+ Cookie(name, speed, hp, drain)</text>
+    <text x="12" y="252" class="member">+ void Update(float deltaTime)</text>
+    <text x="12" y="272" class="member">+ void Heal(float amount)</text>
+    <text x="12" y="292" class="member">+ void TakeDamage(float damage)</text>
+    <text x="12" y="312" class="member">+ void FallIntoPit()</text>
+    <text x="12" y="330" class="member">- void Die(string reason)</text>
+  </g>
+
+  <!-- ==================== 3. MapObject (Abstract) ==================== -->
+  <g transform="translate(560, 100)">
+    <rect width="320" height="180" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 314 0 Q 320 0 320 6 L 320 48 L 0 48 Z" class="header-abstract"/>
+    <text x="160" y="18" class="stereotype">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="160" y="38" class="class-name">MapObject</text>
+    <line x1="0" y1="48" x2="320" y2="48" class="divider"/>
+    <text x="12" y="70" class="member"># float PositionX</text>
+    <text x="12" y="90" class="member"># float PositionY</text>
+    <text x="12" y="110" class="member"># bool IsConsumed</text>
+    <line x1="0" y1="122" x2="320" y2="122" class="divider"/>
+    <text x="12" y="144" class="member">+ MapObject(float x, float y)</text>
+    <text x="12" y="164" class="member" font-style="italic">+ abstract void OnInteract(Cookie)</text>
+  </g>
+
+  <!-- ==================== 4. HealJelly ==================== -->
+  <g transform="translate(440, 380)">
+    <rect width="210" height="145" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 204 0 Q 210 0 210 6 L 210 36 L 0 36 Z" class="header-sub"/>
+    <text x="105" y="23" class="class-name">HealJelly</text>
+    <line x1="0" y1="36" x2="210" y2="36" class="divider"/>
+    <text x="12" y="58" class="member">+ float HealAmount</text>
+    <line x1="0" y1="72" x2="210" y2="72" class="divider"/>
+    <text x="12" y="96" class="member">+ HealJelly(x, y, heal)</text>
+    <text x="12" y="118" class="member">+ void OnInteract(Cookie)</text>
+  </g>
+
+  <!-- ==================== 5. Obstacle ==================== -->
+  <g transform="translate(670, 380)">
+    <rect width="210" height="165" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 204 0 Q 210 0 210 6 L 210 36 L 0 36 Z" class="header-sub"/>
+    <text x="105" y="23" class="class-name">Obstacle</text>
+    <line x1="0" y1="36" x2="210" y2="36" class="divider"/>
+    <text x="12" y="58" class="member">+ ObstacleType Type</text>
+    <text x="12" y="78" class="member">+ float Damage</text>
+    <line x1="0" y1="92" x2="210" y2="92" class="divider"/>
+    <text x="12" y="116" class="member">+ Obstacle(x, y, type, dmg)</text>
+    <text x="12" y="138" class="member">+ void OnInteract(Cookie)</text>
+  </g>
+
+  <!-- ==================== 6. PitfallZone ==================== -->
+  <g transform="translate(900, 380)">
+    <rect width="190" height="145" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 184 0 Q 190 0 190 6 L 190 36 L 0 36 Z" class="header-sub"/>
+    <text x="95" y="23" class="class-name">PitfallZone</text>
+    <line x1="0" y1="36" x2="190" y2="36" class="divider"/>
+    <text x="12" y="58" class="member">+ float Width</text>
+    <line x1="0" y1="72" x2="190" y2="72" class="divider"/>
+    <text x="12" y="96" class="member">+ PitfallZone(x, width)</text>
+    <text x="12" y="118" class="member">+ void OnInteract(Cookie)</text>
+  </g>
+
+  <!-- ==================== 7. ObstacleType (Enum) ==================== -->
+  <g transform="translate(680, 620)">
+    <rect width="190" height="115" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 184 0 Q 190 0 190 6 L 190 48 L 0 48 Z" class="header-enum"/>
+    <text x="95" y="18" class="stereotype">&lt;&lt;enumeration&gt;&gt;</text>
+    <text x="95" y="38" class="class-name">ObstacleType</text>
+    <line x1="0" y1="48" x2="190" y2="48" class="divider"/>
+    <text x="16" y="72" class="member">GroundSpike</text>
+    <text x="16" y="94" class="member">FlyingTrap</text>
+  </g>
+
+  <!-- ==================== 관계선 (Connectors) ==================== -->
+
+  <!-- 1. GameTimer -> Cookie (의존: DeltaTime 제공) -->
+  <line x1="170" y1="265" x2="170" y2="346" class="line-dep" marker-end="url(#dep-arrow)"/>
+  <text x="180" y="310" class="rel-label">DeltaTime 제공</text>
+
+  <!-- 2. MapObject -> Cookie (의존: 상호작용) -->
+  <polyline points="560,190 420,190 420,420 384,420" class="line-dep" marker-end="url(#dep-arrow)"/>
+  <text x="430" y="180" class="rel-label">상호작용 (OnInteract)</text>
+
+  <!-- 3. 상속 관계 (HealJelly, Obstacle, PitfallZone -> MapObject) -->
+  <!-- 수직 간선 -->
+  <line x1="720" y1="330" x2="720" y2="284" class="line-inherit" marker-end="url(#inherit-arrow)"/>
+  <!-- 수평 분배선 -->
+  <line x1="545" y1="330" x2="995" y2="330" class="line-inherit"/>
+  <!-- 각 자식 클래스 연결 -->
+  <line x1="545" y1="380" x2="545" y2="330" class="line-inherit"/>
+  <line x1="775" y1="380" x2="775" y2="330" class="line-inherit"/>
+  <line x1="995" y1="380" x2="995" y2="330" class="line-inherit"/>
+  <text x="732" y="312" class="rel-label">상속 (Inherits)</text>
+
+  <!-- 4. Obstacle *-- ObstacleType (합성) -->
+  <line x1="775" y1="547" x2="775" y2="620" class="line-comp" marker-start="url(#comp-diamond)"/>
+  <text x="786" y="590" class="rel-label">포함 (1)</text>
+
+  <!-- 범례 (Legend) -->
+  <g transform="translate(40, 725)">
+    <rect width="580" height="55" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" rx="6"/>
+    <line x1="20" y1="28" x2="75" y2="28" class="line-inherit" marker-end="url(#inherit-arrow)"/>
+    <text x="85" y="32" class="subtitle" fill="#1e293b">상속 (Inheritance)</text>
+
+    <line x1="205" y1="28" x2="260" y2="28" class="line-dep" marker-end="url(#dep-arrow)"/>
+    <text x="270" y="32" class="subtitle" fill="#1e293b">의존 (Dependency)</text>
+
+    <line x1="395" y1="28" x2="450" y2="28" class="line-comp" marker-start="url(#comp-diamond)"/>
+    <text x="460" y="32" class="subtitle" fill="#1e293b">합성 (Composition)</text>
+  </g>
+</svg>
