@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>페이퍼 플리즈 (Papers, Please) - 클래스 아키텍처 개선판</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: #161514;
+    color: #e0e0e0;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #game-container {
+    width: 1000px;
+    height: 680px;
+    background-color: #2b2927;
+    border: 4px solid #4a4540;
+    box-shadow: 0 0 25px rgba(0,0,0,0.9);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 상단 상태바 */
+  #top-bar {
+    height: 48px;
+    background-color: #1f1d1b;
+    border-bottom: 2px solid #4a4540;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+    font-family: 'Consolas', 'Malgun Gothic', monospace;
+    font-size: 15px;
+  }
+  .stat-highlight { color: #8fbc8f; font-weight: bold; }
+  .stat-warn { color: #e06c75; font-weight: bold; }
+
+  /* 화면 전환용 섹션 */
+  .screen {
+    display: none;
+    flex: 1;
+    padding: 25px;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+  }
+  .screen.active { display: flex; }
+
+  /* 1. 아침 공지 (MorningBriefing) */
+  #morning-screen {
+    background-color: #262422;
+    align-items: center;
+    justify-content: center;
+  }
+  .newspaper {
+    width: 600px;
+    background-color: #dcd5c5;
+    color: #1a1a1a;
+    padding: 30px;
+    border: 2px solid #8c8270;
+    box-shadow: 6px 6px 18px rgba(0,0,0,0.6);
+  }
+  .newspaper h1 {
+    text-align: center;
+    border-bottom: 3px double #1a1a1a;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    font-size: 28px;
+    letter-spacing: 3px;
+  }
+  .newspaper .date { text-align: right; font-size: 13px; margin-bottom: 15px; font-weight: bold; }
+  .rule-box {
+    background-color: #cbbba0;
+    padding: 15px;
+    border-left: 5px solid #8b0000;
+    margin-top: 15px;
+  }
+  .rule-box h3 { color: #8b0000; margin-bottom: 8px; font-size: 16px; }
+  .rule-box ul { padding-left: 20px; line-height: 1.7; font-size: 14px; }
+
+  /* 2. 심사대 (InspectionBooth) */
+  #booth-screen {
+    flex-direction: row;
+    padding: 0;
+  }
+  #booth-left {
+    width: 34%;
+    background-color: #363330;
+    border-right: 4px solid #1f1d1b;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 15px;
+  }
+  #window-frame {
+    height: 230px;
+    background-color: #1c2226;
+    border: 6px solid #4a4540;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+  .person-avatar {
+    width: 115px;
+    height: 150px;
+    background-color: #555;
+    border-radius: 55px 55px 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 22px;
+    transition: transform 0.25s;
+  }
+  .person-face {
+    width: 58px;
+    height: 68px;
+    background-color: #d2b48c;
+    border-radius: 28px;
+    position: relative;
+  }
+  .person-eyes {
+    display: flex;
+    justify-content: space-around;
+    padding: 24px 12px 0;
+  }
+  .eye { width: 8px; height: 8px; background: #111; border-radius: 50%; }
+  #dialogue-box {
+    background-color: #1f1d1b;
+    border: 1px solid #555;
+    padding: 12px;
+    height: 145px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #ddd;
+    overflow-y: auto;
+  }
+  #rule-reminder {
+    background-color: #2b2620;
+    border: 1px solid #6e5d4f;
+    padding: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #e6d5b8;
+  }
+
+  /* 오른쪽 서류 책상 */
+  #booth-right {
+    width: 66%;
+    background-color: #423c35;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+  }
+  #desk-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    flex: 1;
+    align-content: flex-start;
+    overflow-y: auto;
+  }
+  .document {
+    width: 295px;
+    background-color: #e8e2d5;
+    color: #1a1a1a;
+    border: 2px solid #8c8270;
+    padding: 12px;
+    box-shadow: 3px 3px 8px rgba(0,0,0,0.4);
+    font-size: 12.5px;
+  }
+  .passport { background-color: #d9e2ec; border-top: 12px solid #2b4c7e; }
+  .permit { background-color: #e6ecd9; border-top: 12px solid #3b6e3b; }
+  .vaccine { background-color: #f2e6d9; border-top: 12px solid #9c5a25; }
+  .doc-title {
+    font-weight: bold;
+    font-size: 14px;
+    text-align: center;
+    border-bottom: 1px solid #777;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+  }
+  .doc-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    border-bottom: 1px dashed #aaa;
+    padding-bottom: 2px;
+  }
+  .doc-label { color: #444; }
+  .doc-val { font-weight: bold; font-family: 'Consolas', 'Malgun Gothic', monospace; }
+
+  #stamp-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 20px;
+    padding-top: 12px;
+    border-top: 2px solid #2b2927;
+  }
+  .btn-stamp {
+    padding: 14px 32px;
+    font-size: 17px;
+    font-weight: bold;
+    border: 3px solid;
+    cursor: pointer;
+    letter-spacing: 1px;
+  }
+  .btn-stamp:active { transform: scale(0.96); }
+  .btn-approve { background-color: #2e4d36; color: #8fbc8f; border-color: #8fbc8f; }
+  .btn-approve:hover { background-color: #3a6144; }
+  .btn-deny { background-color: #5c2626; color: #f08080; border-color: #f08080; }
+  .btn-deny:hover { background-color: #753030; }
+
+  #stamp-overlay {
+    position: absolute;
+    top: 38%;
+    left: 28%;
+    font-size: 38px;
+    font-weight: bold;
+    padding: 10px 25px;
+    border: 5px solid;
+    transform: rotate(-12deg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 10;
+  }
+  .stamp-approved { color: #228b22; border-color: #228b22; background: rgba(255,255,255,0.9); }
+  .stamp-denied { color: #b22222; border-color: #b22222; background: rgba(255,255,255,0.9); }
+
+  /* 3. 근무 종료 및 생활비 정산 (EndWork) */
+  #settlement-screen {
+    align-items: center;
+    justify-content: center;
+  }
+  .ledger-box {
+    width: 560px;
+    background-color: #22201e;
+    border: 2px solid #555;
+    padding: 25px;
+  }
+  .ledger-box h2 { text-align: center; margin-bottom: 18px; color: #dcd5c5; }
+  .ledger-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid #3a3a3a;
+    font-size: 15px;
+  }
+  /* 요청 반영: 지출함 버튼이 채색되어 헷갈리지 않도록 깔끔한 무채색(중립 톤) 디자인 적용 */
+  .toggle-btn {
+    padding: 6px 14px;
+    cursor: pointer;
+    background-color: transparent;
+    color: #cccccc;
+    border: 1px solid #777777;
+    font-size: 13.5px;
+    min-width: 135px;
+    text-align: center;
+  }
+  .toggle-btn:hover {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+  .toggle-btn.active-expense {
+    background-color: transparent;
+    color: #e0e0e0;
+    border: 1px solid #aaaaaa;
+    font-weight: bold;
+  }
+
+  /* 4. 근무 종료 후 활동 (AfterWork) */
+  #evening-screen {
+    align-items: center;
+    justify-content: center;
+  }
+  .activity-grid {
+    display: flex;
+    gap: 18px;
+    margin: 20px 0;
+  }
+  .activity-card {
+    width: 265px;
+    background-color: #33302d;
+    border: 2px solid #555;
+    padding: 18px;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .activity-card:hover {
+    border-color: #dcd5c5;
+    transform: translateY(-4px);
+  }
+  .activity-card h3 { margin-bottom: 8px; color: #e6d5b8; font-size: 17px; text-align: center; }
+  .activity-card p { font-size: 13px; color: #bbb; line-height: 1.5; }
+  
+  /* 세부적인 근무 종료 후 활동 결과 창 */
+  #activity-result-box {
+    display: none;
+    width: 680px;
+    background-color: #1f1d1b;
+    border: 2px solid #6e5d4f;
+    padding: 20px;
+    margin-top: 10px;
+    text-align: left;
+  }
+  #activity-result-title {
+    color: #e6d5b8;
+    font-size: 18px;
+    font-weight: bold;
+    border-bottom: 1px solid #4a4540;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  #activity-result-desc {
+    color: #d0d0d0;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+  #activity-result-stats {
+    background-color: #2b2927;
+    padding: 10px;
+    font-family: 'Consolas', 'Malgun Gothic', monospace;
+    font-size: 13.5px;
+    color: #8fbc8f;
+  }
+
+  /* 공통 버튼 */
+  .btn-main {
+    padding: 12px 30px;
+    font-size: 15px;
+    font-weight: bold;
+    background-color: #dcd5c5;
+    color: #1a1a1a;
+    border: none;
+    cursor: pointer;
+    margin-top: 15px;
+  }
+  .btn-main:hover { background-color: #ffffff; }
+
+  /* 5. 근무 실패 (FailWork) */
+  #gameover-screen {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background-color: #1c1414;
+  }
+  #gameover-screen h1 { color: #e06c75; font-size: 34px; margin-bottom: 15px; }
+  .fail-report {
+    width: 540px;
+    background-color: #261c1c;
+    border: 2px solid #8b0000;
+    padding: 20px;
+    margin-bottom: 20px;
+    text-align: left;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- 상단 상태바 -->
+  <div id="top-bar">
+    <div>날짜: <span id="ui-day" class="stat-highlight">1일차</span></div>
+    <div>잔고: <span id="ui-money" class="stat-highlight">25 크레딧</span></div>
+    <div>가족 건강: <span id="ui-family" class="stat-highlight">100% (건강함)</span></div>
+    <div>남은 입국자: <span id="ui-queue" class="stat-highlight">4명</span></div>
+  </div>
+
+  <!-- 1. 아침 공지 (MorningBriefing) -->
+  <div id="morning-screen" class="screen active">
+    <div class="newspaper">
+      <h1>아스토츠카 일보</h1>
+      <div class="date" id="news-date">1982년 11월 23일</div>
+      <p id="news-headline"></p>
+      <div class="rule-box">
+        <h3>[금일 국경 심사 지침 - 난이도 <span id="news-diff">1</span>단계]</h3>
+        <ul id="news-rules"></ul>
+      </div>
+    </div>
+    <button class="btn-main" onclick="game.startBooth()">심사대로 이동</button>
+  </div>
+
+  <!-- 2. 심사대 (InspectionBooth) -->
+  <div id="booth-screen" class="screen">
+    <div id="booth-left">
+      <div id="window-frame">
+        <div class="person-avatar" id="person-avatar">
+          <div class="person-face" id="person-face">
+            <div class="person-eyes">
+              <div class="eye"></div>
+              <div class="eye"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="dialogue-box">
+        <strong style="color:#8fbc8f;">[심사 로그 및 입국자 발언]</strong><br>
+        <div id="applicant-speech" style="margin-top:5px;"></div>
+      </div>
+      <div id="rule-reminder">
+        <strong>[금일 필수 확인 사항]</strong><br>
+        <div id="booth-rules-text" style="margin-top:4px;"></div>
+      </div>
+    </div>
+
+    <div id="booth-right">
+      <div id="desk-area">
+        <!-- 여권 -->
+        <div class="document passport">
+          <div class="doc-title">여권 (PASSPORT)</div>
+          <div class="doc-row"><span class="doc-label">성명:</span><span class="doc-val" id="doc-name">-</span></div>
+          <div class="doc-row"><span class="doc-label">국가:</span><span class="doc-val" id="doc-nation">-</span></div>
+          <div class="doc-row"><span class="doc-label">성별:</span><span class="doc-val" id="doc-sex">-</span></div>
+          <div class="doc-row"><span class="doc-label">만료일:</span><span class="doc-val" id="doc-exp">-</span></div>
+          <div class="doc-row"><span class="doc-label">여권번호:</span><span class="doc-val" id="doc-id">-</span></div>
+        </div>
+
+        <!-- 입국심사서 / 허가증 -->
+        <div class="document permit" id="doc-permit" style="display:none;">
+          <div class="doc-title">입국심사서 (ENTRY PERMIT)</div>
+          <div class="doc-row"><span class="doc-label">성명:</span><span class="doc-val" id="perm-name">-</span></div>
+          <div class="doc-row"><span class="doc-label">여권번호:</span><span class="doc-val" id="perm-id">-</span></div>
+          <div class="doc-row"><span class="doc-label">방문목적:</span><span class="doc-val" id="perm-purpose">-</span></div>
+          <div class="doc-row"><span class="doc-label">체류기간:</span><span class="doc-val" id="perm-duration">-</span></div>
+        </div>
+
+        <!-- 예방접종 증명서 (고난이도 추가 서류) -->
+        <div class="document vaccine" id="doc-vaccine" style="display:none;">
+          <div class="doc-title">백신접종증명서 (VACCINE CERT)</div>
+          <div class="doc-row"><span class="doc-label">대상자:</span><span class="doc-val" id="vac-name">-</span></div>
+          <div class="doc-row"><span class="doc-label">여권번호:</span><span class="doc-val" id="vac-id">-</span></div>
+          <div class="doc-row"><span class="doc-label">필수백신:</span><span class="doc-val" id="vac-type">-</span></div>
+          <div class="doc-row"><span class="doc-label">유효기한:</span><span class="doc-val" id="vac-exp">-</span></div>
+        </div>
+      </div>
+
+      <div id="stamp-overlay">승인됨</div>
+
+      <div id="stamp-controls">
+        <button class="btn-stamp btn-deny" onclick="game.booth.judge(false)">거부 (DENY)</button>
+        <button class="btn-stamp btn-approve" onclick="game.booth.judge(true)">승인 (APPROVE)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 근무 종료 및 생활비 정산 (EndWork) -->
+  <div id="settlement-screen" class="screen">
+    <div class="ledger-box">
+      <h2>금일 근무 결산 및 생활비 정산</h2>
+      <div class="ledger-row">
+        <span>기본 급여 및 심사 수당:</span>
+        <span id="settle-income" class="stat-highlight">+0 크레딧</span>
+      </div>
+      <div class="ledger-row">
+        <span>오심 벌금:</span>
+        <span id="settle-penalty" class="stat-warn">-0 크레딧</span>
+      </div>
+      <div id="dynamic-expenses-list"></div>
+      <div class="ledger-row" style="border-top: 2px solid #777; margin-top: 10px; font-weight: bold; font-size: 16px;">
+        <span>정산 후 예상 잔고:</span>
+        <span id="settle-total">0 크레딧</span>
+      </div>
+    </div>
+    <button class="btn-main" onclick="game.endWork.confirmSettlement()">정산 완료 및 퇴근</button>
+  </div>
+
+  <!-- 4. 근무 종료 후 활동 (AfterWork) -->
+  <div id="evening-screen" class="screen">
+    <h2>근무 종료 후 활동</h2>
+    <p style="color:#aaa; margin-top:5px;">귀가 후 밤 시간을 어떻게 보내시겠습니까? (1가지 선택)</p>
+    
+    <div class="activity-grid" id="activity-choices">
+      <div class="activity-card" onclick="game.afterWork.selectActivity('rest')">
+        <h3>가족 간호 및 휴식</h3>
+        <p>가족과 대화를 나누며 식사와 난방 상태를 점검하고 체력을 회복합니다.<br><br>• 가족 건강 대폭 회복<br>• 가족 유대감 유지</p>
+      </div>
+      <div class="activity-card" onclick="game.afterWork.selectActivity('radio')">
+        <h3>단파 라디오 및 신문 분석</h3>
+        <p>국경 수비대 주파수와 외신을 분석해 내일 강화될 심사 규정을 미리 파악합니다.<br><br>• 내일 추가될 규정 및 서류 미리보기</p>
+      </div>
+      <div class="activity-card" onclick="game.afterWork.selectActivity('sidejob')">
+        <h3>야간 서류 대필 부업</h3>
+        <p>잠을 줄여 암시장 상인들의 서류를 정리해 주고 추가 수입을 얻습니다.<br><br>• 추가 크레딧 획득 (+12 크레딧)<br>• 가족 돌봄 소홀로 건강 하락</p>
+      </div>
+    </div>
+
+    <!-- 세부적인 근무 종료 후 활동 결과 창 -->
+    <div id="activity-result-box">
+      <div id="activity-result-title"></div>
+      <div id="activity-result-desc"></div>
+      <div id="activity-result-stats"></div>
+    </div>
+
+    <button class="btn-main" id="btn-next-day" style="display:none;" onclick="game.nextDay()">다음 날 출근하기 (아침 공지 확인)</button>
+  </div>
+
+  <!-- 5. 근무 실패 (FailWork) -->
+  <div id="gameover-screen" class="screen">
+    <h1>심사관 직위 해제 및 근무 실패</h1>
+    <div class="fail-report">
+      <p style="color:#e06c75; font-weight:bold; margin-bottom:8px;">[국경 관리부 최종 처분 통지서]</p>
+      <p id="gameover-reason"></p>
+      <hr style="border-color:#552222; margin:12px 0;">
+      <p id="gameover-summary" style="font-size:13.5px; color:#ccc;"></p>
+    </div>
+    <button class="btn-main" onclick="location.reload()">처음부터 다시 시작</button>
+  </div>
+</div>
+
+<script>
+  /**
+   * 1. 아침공지 (MorningBriefing)
+   * 일차별 날짜, 헤드라인, 난이도에 따른 심사 규칙을 관리하고 화면에 표시
+   */
+  class MorningBriefing {
+    constructor(game) {
+      this.game = game;
+      this.briefings = {
+        1: {
+          date: "1982.11.23",
+          headline: "그레스틴 국경 검문소가 재개방되었습니다. 모든 입국자의 기본 여권을 철저히 대조하십시오.",
+          rules: [
+            "오늘 날짜는 1982.11.23 입니다. 만료일이 지난 여권은 거부하십시오.",
+            "여권 번호 형식(P + 숫자 5자리)이 올바른지 확인하십시오."
+          ],
+          bannedNation: null,
+          requirePermit: false,
+          requireVaccine: false
+        },
+        2: {
+          date: "1982.11.24",
+          headline: "콜레치아와의 국경 분쟁이 격화되었습니다. 또한 오늘부터 '입국심사서' 제출이 의무화됩니다.",
+          rules: [
+            "오늘 날짜는 1982.11.24 입니다. 만료된 여권은 거부하십시오.",
+            "콜레치아(Kolechia) 국적자는 전면 입국 금지입니다.",
+            "모든 입국자는 '입국심사서'를 함께 제출해야 하며, 여권과 성명·여권번호가 일치해야 합니다."
+          ],
+          bannedNation: "콜레치아",
+          requirePermit: true,
+          requireVaccine: false
+        },
+        3: {
+          date: "1982.11.25",
+          headline: "국경 인근 전염병 확산으로 '백신접종증명서'가 추가 도입되었습니다. 위조 서류에 주의하십시오.",
+          rules: [
+            "오늘 날짜는 1982.11.25 입니다.",
+            "콜레치아 국적자 입국 금지 및 입국심사서 대조 유지.",
+            "모든 입국자는 '백신접종증명서'를 소지해야 하며, 필수백신(콜레라) 접종 및 유효기한(1982.11.25 이후)을 확인하십시오."
+          ],
+          bannedNation: "콜레치아",
+          requirePermit: true,
+          requireVaccine: true
+        }
+      };
+    }
+
+    getConfig(day) {
+      if (day <= 3) return this.briefings[day];
+      // 4일차 이후는 3일차 규칙을 기반으로 날짜만 진행하며 난이도 상승
+      const base = JSON.parse(JSON.stringify(this.briefings[3]));
+      const dayNum = 22 + day;
+      base.date = `1982.11.${dayNum}`;
+      base.headline = `비상 경계령 ${day - 2}일째. 위조 서류 적발 시 무관용 원칙으로 엄벌에 처합니다.`;
+      base.rules[0] = `오늘 날짜는 ${base.date} 입니다.`;
+      base.rules[2] = `모든 입국자는 '백신접종증명서'를 소지해야 하며, 필수백신(콜레라) 접종 및 유효기한(${base.date} 이후)을 확인하십시오.`;
+      return base;
+    }
+
+    render() {
+      const cfg = this.getConfig(this.game.day);
+      document.getElementById('news-date').innerText = cfg.date;
+      document.getElementById('news-headline').innerText = cfg.headline;
+      document.getElementById('news-diff').innerText = this.game.day;
+
+      const ruleList = document.getElementById('news-rules');
+      ruleList.innerHTML = "";
+      cfg.rules.forEach(rule => {
+        const li = document.createElement('li');
+        li.innerText = rule;
+        ruleList.appendChild(li);
+      });
+
+      this.game.showScreen('morning-screen');
+    }
+  }
+
+  /**
+   * 2. 입국자 (Entrant)
+   * 난이도에 따라 서류 종류(여권, 입국심사서, 백신접종증명서)를 생성하고,
+   * 고난이도일수록 교묘한 오탈자/번호 불일치/만료일 근접 등 구분하기 어려운 결함을 생성하며 위반 사유를 기록
+   */
+  class Entrant {
+    constructor(day, config) {
+      this.day = day;
+      this.config = config;
+      this.violations = []; // 놓친 위반사항을 명확히 추적하기 위한 배열
+      this.generateData();
+    }
+
+    generateData() {
+      const names = ["이반 페트로프", "안나 카레니나", "빅토르 크룸", "엘레나 로스토바", "드미트리 볼코프", "소피아 마르코바", "알렉세이 이바노프"];
+      const similarNames = {
+        "이반 페트로프": "이반 페트르프",
+        "안나 카레니나": "안나 카레니아",
+        "빅토르 크룸": "빅토르 클룸",
+        "엘레나 로스토바": "엘레나 로스토파",
+        "드미트리 볼코프": "드미트리 볼코브",
+        "소피아 마르코바": "소피아 마르코파",
+        "알렉세이 이바노프": "알렉세이 이바노브"
+      };
+      const nations = ["아스토츠카", "오브리스탄", "안테그리아", "콜레치아", "리퍼블리아"];
+      const purposes = ["관광", "사업", "친척 방문", "환승"];
+
+      this.name = names[Math.floor(Math.random() * names.length)];
+      this.nation = nations[Math.floor(Math.random() * nations.length)];
+      this.sex = Math.random() > 0.5 ? "남 (M)" : "여 (F)";
+      this.id = "P" + Math.floor(10000 + Math.random() * 90000);
+      this.exp = "1984.08.15";
+
+      this.hasPermit = this.config.requirePermit;
+      this.permName = this.name;
+      this.permId = this.id;
+      this.purpose = purposes[Math.floor(Math.random() * purposes.length)];
+      this.duration = "14일";
+
+      this.hasVaccine = this.config.requireVaccine;
+      this.vacName = this.name;
+      this.vacId = this.id;
+      this.vacType = "콜레라";
+      this.vacExp = "1983.05.01";
+
+      // 기본적으로 금지 국가는 회피해 정상 데이터 세팅 후 위반 사항 주입 여부 결정
+      if (this.config.bannedNation && this.nation === this.config.bannedNation) {
+        this.nation = "아스토츠카";
+      }
+
+      const isValid = Math.random() > 0.5; // 50% 확률로 결함 발생
+      if (!isValid) {
+        this.injectViolation(similarNames);
+      }
+    }
+
+    injectViolation(similarNames) {
+      const possibleErrors = ["expiredPassport"];
+      if (this.config.bannedNation) possibleErrors.push("bannedNation");
+      if (this.config.requirePermit) {
+        possibleErrors.push("missingPermit", "permitIdMismatch");
+        if (this.day >= 2) possibleErrors.push("subtleNameMismatch"); // 난이도 상승 시 교묘한 이름 오타
+      }
+      if (this.config.requireVaccine) {
+        possibleErrors.push("missingVaccine", "wrongVaccineType", "expiredVaccine");
+      }
+
+      const chosen = possibleErrors[Math.floor(Math.random() * possibleErrors.length)];
+
+      switch (chosen) {
+        case "expiredPassport":
+          // 난이도가 높을수록 오늘 날짜 바로 전날 만료되는 교묘한 날짜 생성
+          this.exp = this.day >= 2 ? "1982.11.22" : "1981.04.10";
+          this.violations.push(`여권 유효기간 만료 (만료일: ${this.exp})`);
+          break;
+        case "bannedNation":
+          this.nation = this.config.bannedNation;
+          this.violations.push(`입국 금지 국가(${this.nation}) 국민`);
+          break;
+        case "missingPermit":
+          this.hasPermit = false;
+          this.violations.push("필수 서류인 '입국심사서' 미제출");
+          break;
+        case "permitIdMismatch":
+          // 난이도가 높을수록 숫자 1자리만 다르게 위조
+          if (this.day >= 2) {
+            const lastDigit = (parseInt(this.id.slice(-1)) + 1) % 10;
+            this.permId = this.id.slice(0, -1) + lastDigit;
+          } else {
+            this.permId = "P99999";
+          }
+          this.violations.push(`여권번호 불일치 (여권: ${this.id} ≠ 입국심사서: ${this.permId})`);
+          break;
+        case "subtleNameMismatch":
+          this.permName = similarNames[this.name];
+          this.violations.push(`성명 철자 불일치 (여권: ${this.name} ≠ 입국심사서: ${this.permName})`);
+          break;
+        case "missingVaccine":
+          this.hasVaccine = false;
+          this.violations.push("필수 서류인 '백신접종증명서' 미제출");
+          break;
+        case "wrongVaccineType":
+          this.vacType = "독감";
+          this.violations.push(`필수 백신 미접종 (요구: 콜레라 / 제출: ${this.vacType})`);
+          break;
+        case "expiredVaccine":
+          this.vacExp = "1982.11.20";
+          this.violations.push(`백신접종증명서 유효기한 만료 (${this.vacExp})`);
+          break;
+      }
+    }
+
+    isValid() {
+      return this.violations.length === 0;
+    }
+
+    getViolationSummary() {
+      return this.violations.join(", ");
+    }
+  }
+
+  /**
+   * 3. 심사대 (InspectionBooth)
+   * 입국자 서류를 화면에 배치하고 승인/거부 판정 및 놓친 위반사항 피드백 제공
+   */
+  class InspectionBooth {
+    constructor(game) {
+      this.game = game;
+      this.applicantsLeft = 0;
+      this.todayEarned = 0;
+      this.todayPenalty = 0;
+      this.currentEntrant = null;
+      this.isProcessing = false;
+    }
+
+    startShift() {
+      // 난이도(일차)가 오를수록 하루에 처리할 입국자 수 증가
+      this.applicantsLeft = 3 + Math.min(this.game.day, 4);
+      this.todayEarned = 0;
+      this.todayPenalty = 0;
+
+      const cfg = this.game.briefing.getConfig(this.game.day);
+      document.getElementById('booth-rules-text').innerHTML = cfg.rules.map(r => "• " + r).join("<br>");
+
+      this.game.showScreen('booth-screen');
+      this.callNextEntrant();
+    }
+
+    callNextEntrant() {
+      if (this.applicantsLeft <= 0) {
+        this.game.endWork.openSettlement(this.todayEarned, this.todayPenalty);
+        return;
+      }
+
+      this.isProcessing = false;
+      document.getElementById('stamp-overlay').style.opacity = 0;
+
+      // 입국자 외형 변화
+      const shirtColors = ["#4a5568", "#2d3748", "#744210", "#22543d", "#553c9a"];
+      const skinColors = ["#d2b48c", "#e0ac69", "#c68642", "#f1c27d"];
+      document.getElementById('person-avatar').style.backgroundColor = shirtColors[Math.floor(Math.random() * shirtColors.length)];
+      document.getElementById('person-face').style.backgroundColor = skinColors[Math.floor(Math.random() * skinColors.length)];
+
+      const cfg = this.game.briefing.getConfig(this.game.day);
+      this.currentEntrant = new Entrant(this.game.day, cfg);
+      const e = this.currentEntrant;
+
+      document.getElementById('applicant-speech').innerHTML = `"심사 받으러 왔습니다. 서류 확인해 주십시오."`;
+
+      // 여권 렌더링
+      document.getElementById('doc-name').innerText = e.name;
+      document.getElementById('doc-nation').innerText = e.nation;
+      document.getElementById('doc-sex').innerText = e.sex;
+      document.getElementById('doc-exp').innerText = e.exp;
+      document.getElementById('doc-id').innerText = e.id;
+
+      // 입국심사서 렌더링
+      const permEl = document.getElementById('doc-permit');
+      if (e.hasPermit) {
+        permEl.style.display = "block";
+        document.getElementById('perm-name').innerText = e.permName;
+        document.getElementById('perm-id').innerText = e.permId;
+        document.getElementById('perm-purpose').innerText = e.purpose;
+        document.getElementById('perm-duration').innerText = e.duration;
+      } else {
+        permEl.style.display = "none";
+      }
+
+      // 백신접종증명서 렌더링
+      const vacEl = document.getElementById('doc-vaccine');
+      if (e.hasVaccine) {
+        vacEl.style.display = "block";
+        document.getElementById('vac-name').innerText = e.vacName;
+        document.getElementById('vac-id').innerText = e.vacId;
+        document.getElementById('vac-type').innerText = e.vacType;
+        document.getElementById('vac-exp').innerText = e.vacExp;
+      } else {
+        vacEl.style.display = "none";
+      }
+
+      this.game.updateTopBar();
+    }
+
+    judge(approved) {
+      if (this.isProcessing) return;
+      this.isProcessing = true;
+
+      const e = this.currentEntrant;
+      const isCorrect = (approved === e.isValid());
+
+      const stampEl = document.getElementById('stamp-overlay');
+      stampEl.innerText = approved ? "승인됨 (APPROVED)" : "거부됨 (DENIED)";
+      stampEl.className = approved ? "stamp-approved" : "stamp-denied";
+      stampEl.style.opacity = 1;
+
+      const speechEl = document.getElementById('applicant-speech');
+      if (isCorrect) {
+        this.todayEarned += 10;
+        speechEl.innerHTML = `<span style="color:#8fbc8f; font-weight:bold;">[정확한 심사 완료] +10 크레딧</span><br>규정에 맞게 처리되었습니다.`;
+      } else {
+        this.todayPenalty += 5;
+        if (e.isValid()) {
+          speechEl.innerHTML = `<span style="color:#e06c75; font-weight:bold;">[경고장 발부: 오심] -5 크레딧</span><br>놓친 사항: 모든 서류가 정상인 합법적 입국자를 부당 거부했습니다.`;
+        } else {
+          speechEl.innerHTML = `<span style="color:#e06c75; font-weight:bold;">[경고장 발부: 위반 간과] -5 크레딧</span><br>놓친 위반사항: <strong>${e.getViolationSummary()}</strong>`;
+        }
+      }
+
+      this.applicantsLeft--;
+      this.game.updateTopBar();
+
+      setTimeout(() => {
+        this.callNextEntrant();
+      }, 2100);
+    }
+  }
+
+  /**
+   * 4. 근무종료 (EndWork)
+   * 난이도(일차)가 오를수록 증가하는 생활비 항목을 관리하며,
+   * 지출 버튼이 과도하게 채색되어 헷갈리지 않도록 깔끔한 텍스트/테두리 상태로 표시
+   */
+  class EndWork {
+    constructor(game) {
+      this.game = game;
+      this.earned = 0;
+      this.penalty = 0;
+      this.expenses = [];
+    }
+
+    openSettlement(earned, penalty) {
+      this.earned = earned;
+      this.penalty = penalty;
+
+      // 난이도(일차)에 따라 증가하는 생활비 항목 구성
+      this.expenses = [
+        { id: 'rent', name: '임대료 (필수 고정비)', cost: 10, required: true, active: true, healthPenalty: 0 },
+        { id: 'food', name: '가족 식비', cost: 10, required: false, active: true, healthPenalty: 30 },
+        { id: 'heat', name: '아파트 난방비', cost: 10, required: false, active: true, healthPenalty: 30 }
+      ];
+
+      if (this.game.day >= 2) {
+        this.expenses.push({ id: 'med', name: '가족 상비약 및 의료비', cost: 8, required: false, active: true, healthPenalty: 25 });
+      }
+      if (this.game.day >= 3) {
+        this.expenses.push({ id: 'tax', name: '국경 수비대 치안 유지세 (필수)', cost: 5, required: true, active: true, healthPenalty: 0 });
+      }
+
+      this.renderSettlement();
+      this.game.showScreen('settlement-screen');
+    }
+
+    toggleExpense(id) {
+      const item = this.expenses.find(x => x.id === id);
+      if (item && !item.required) {
+        item.active = !item.active;
+        this.renderSettlement();
+      }
+    }
+
+    renderSettlement() {
+      document.getElementById('settle-income').innerText = `+${this.earned} 크레딧`;
+      document.getElementById('settle-penalty').innerText = `-${this.penalty} 크레딧`;
+
+      const listEl = document.getElementById('dynamic-expenses-list');
+      listEl.innerHTML = "";
+
+      let totalExpense = 0;
+      this.expenses.forEach(item => {
+        if (item.active) totalExpense += item.cost;
+
+        const row = document.createElement('div');
+        row.className = 'ledger-row';
+
+        const label = document.createElement('span');
+        label.innerText = `${item.name}:`;
+
+        row.appendChild(label);
+
+        if (item.required) {
+          const fixedVal = document.createElement('span');
+          fixedVal.className = 'stat-warn';
+          fixedVal.innerText = `-${item.cost} 크레딧`;
+          row.appendChild(fixedVal);
+        } else {
+          // 채색되지 않은 깔끔한 무채색 버튼으로 헷갈림 방지
+          const btn = document.createElement('button');
+          btn.className = item.active ? 'toggle-btn active-expense' : 'toggle-btn';
+          btn.innerText = item.active ? `지출함 (-${item.cost})` : `미지출 (0)`;
+          btn.onclick = () => this.toggleExpense(item.id);
+          row.appendChild(btn);
+        }
+
+        listEl.appendChild(row);
+      });
+
+      const expectedTotal = this.game.money + this.earned - this.penalty - totalExpense;
+      const totalEl = document.getElementById('settle-total');
+      totalEl.innerText = `${expectedTotal} 크레딧`;
+      totalEl.className = expectedTotal < 0 ? "stat-warn" : "stat-highlight";
+    }
+
+    confirmSettlement() {
+      let totalExpense = 0;
+      let totalHealthDrop = 0;
+
+      this.expenses.forEach(item => {
+        if (item.active) {
+          totalExpense += item.cost;
+        } else {
+          totalHealthDrop += item.healthPenalty;
+        }
+      });
+
+      this.game.money = this.game.money + this.earned - this.penalty - totalExpense;
+      this.game.familyHealth = Math.max(0, this.game.familyHealth - totalHealthDrop);
+      this.game.updateTopBar();
+
+      // 근무 실패 조건 체크
+      if (this.game.money < 0) {
+        this.game.failWork.trigger("체납된 임대료 및 공과금을 지불하지 못해 파산했습니다. 국경 수비대가 즉시 당신의 직위를 해제하고 연행했습니다.");
+        return;
+      }
+      if (this.game.familyHealth <= 0) {
+        this.game.failWork.trigger("생활비 미지출로 인한 굶주림, 추위, 질병으로 가족 모두가 쓰러졌습니다. 더 이상 심사관 직무를 수행할 수 없습니다.");
+        return;
+      }
+
+      this.game.afterWork.open();
+    }
+  }
+
+  /**
+   * 5. 근무 종료후 활동 (AfterWork)
+   * 활동 선택 후 구체적인 서사적 결과 창과 수치 변동을 상세히 보여주고 다음 날로 연결
+   */
+  class AfterWork {
+    constructor(game) {
+      this.game = game;
+    }
+
+    open() {
+      document.getElementById('activity-choices').style.display = "flex";
+      document.getElementById('activity-result-box').style.display = "none";
+      document.getElementById('btn-next-day').style.display = "none";
+      this.game.showScreen('evening-screen');
+    }
+
+    selectActivity(type) {
+      document.getElementById('activity-choices').style.display = "none";
+      const resultBox = document.getElementById('activity-result-box');
+      const titleEl = document.getElementById('activity-result-title');
+      const descEl = document.getElementById('activity-result-desc');
+      const statsEl = document.getElementById('activity-result-stats');
+
+      resultBox.style.display = "block";
+
+      if (type === 'rest') {
+        const beforeHealth = this.game.familyHealth;
+        this.game.familyHealth = Math.min(100, this.game.familyHealth + 25);
+        const gained = this.game.familyHealth - beforeHealth;
+
+        titleEl.innerText = "[활동 결과] 가족 간호 및 따뜻한 휴식";
+        descEl.innerText = "거실 난로 앞에 모여 따뜻한 수프를 나누어 먹고 서로의 안부를 살폈습니다. 가족들의 안색이 한결 밝아졌으며, 내일 업무를 버틸 수 있는 정신적 안정을 되찾았습니다.";
+        statsEl.innerText = `• 가족 건강 변화: ${beforeHealth}% → ${this.game.familyHealth}% (+${gained}% 회복)
+• 잔고 변화: 변동 없음 (${this.game.money} 크레딧)`;
+      } 
+      else if (type === 'radio') {
+        const nextCfg = this.game.briefing.getConfig(this.game.day + 1);
+        titleEl.innerText = "[활동 결과] 심야 단파 라디오 및 국경 지침 분석";
+        descEl.innerText = `지직거리는 단파 라디오 주파수를 고정해 국경 관리부의 내일 자 사전 지침을 입수했습니다.
+
+▶ 내일 예상 헤드라인: "${nextCfg.headline}"
+▶ 핵심 대비사항: ${nextCfg.rules[nextCfg.rules.length - 1]}`;
+        statsEl.innerText = `• 획득 정보: ${this.game.day + 1}일차 신규 심사 규정 사전 파악 완료
+• 상태 변화: 변동 없음`;
+      } 
+      else if (type === 'sidejob') {
+        const beforeMoney = this.game.money;
+        const beforeHealth = this.game.familyHealth;
+        this.game.money += 12;
+        this.game.familyHealth = Math.max(0, this.game.familyHealth - 20);
+
+        titleEl.innerText = "[활동 결과] 야간 서류 대필 및 번역 부업";
+        descEl.innerText = "새벽 3시까지 촛불을 켜고 상인들의 통관 서류를 대필해 주었습니다. 두둑한 부수입을 챙겼지만, 가족들을 돌보지 못해 집안 공기가 차갑게 식었습니다.";
+        statsEl.innerText = `• 잔고 변화: ${beforeMoney} 크레딧 → ${this.game.money} 크레딧 (+12 크레딧)
+• 가족 건강 변화: ${beforeHealth}% → ${this.game.familyHealth}% (-20% 하락)`;
+
+        if (this.game.familyHealth <= 0) {
+          this.game.updateTopBar();
+          setTimeout(() => {
+            this.game.failWork.trigger("무리한 야간 부업으로 가족을 방치한 사이, 가족의 건강이 한계에 다다라 비극을 맞이했습니다.");
+          }, 1800);
+          return;
+        }
+      }
+
+      this.game.updateTopBar();
+      document.getElementById('btn-next-day').style.display = "inline-block";
+    }
+  }
+
+  /**
+   * 6. 근무실패 (FailWork)
+   * 파산, 가족 건강 악화 등 실패 사유와 최종 근무 기록을 출력
+   */
+  class FailWork {
+    constructor(game) {
+      this.game = game;
+    }
+
+    trigger(reason) {
+      document.getElementById('gameover-reason').innerText = reason;
+      document.getElementById('gameover-summary').innerText = 
+        `• 최종 근무 일수: ${this.game.day}일차
+` +
+        `• 최종 잔고: ${this.game.money} 크레딧
+` +
+        `• 최종 가족 건강: ${this.game.familyHealth}%`;
+      this.game.showScreen('gameover-screen');
+    }
+  }
+
+  /**
+   * 메인 게임 컨트롤러
+   */
+  class PapersPleaseGame {
+    constructor() {
+      this.day = 1;
+      this.money = 25;
+      this.familyHealth = 100;
+
+      this.briefing = new MorningBriefing(this);
+      this.booth = new InspectionBooth(this);
+      this.endWork = new EndWork(this);
+      this.afterWork = new AfterWork(this);
+      this.failWork = new FailWork(this);
+    }
+
+    init() {
+      this.briefing.render();
+    }
+
+    startBooth() {
+      this.booth.startShift();
+    }
+
+    nextDay() {
+      this.day++;
+      this.briefing.render();
+    }
+
+    showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+      this.updateTopBar();
+    }
+
+    updateTopBar() {
+      const cfg = this.briefing.getConfig(this.day);
+      document.getElementById('ui-day').innerText = `${this.day}일차 (${cfg.date})`;
+      
+      const moneyEl = document.getElementById('ui-money');
+      moneyEl.innerText = `${this.money} 크레딧`;
+      moneyEl.className = this.money < 10 ? 'stat-warn' : 'stat-highlight';
+
+      const famEl = document.getElementById('ui-family');
+      let statusText = "건강함";
+      if (this.familyHealth <= 30) statusText = "위독함";
+      else if (this.familyHealth <= 65) statusText = "주의 필요";
+      
+      famEl.innerText = `${this.familyHealth}% (${statusText})`;
+      famEl.className = this.familyHealth <= 65 ? 'stat-warn' : 'stat-highlight';
+
+      document.getElementById('ui-queue').innerText = `${this.booth.applicantsLeft}명`;
+    }
+  }
+
+  // 게임 인스턴스 생성 및 시작
+  const game = new PapersPleaseGame();
+  game.init();
+</script>
+</body>
+</html>

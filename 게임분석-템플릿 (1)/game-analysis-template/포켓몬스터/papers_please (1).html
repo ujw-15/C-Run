@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>페이퍼 플리즈 (Papers, Please) - 웹 프로토타입</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: #1a1a1a;
+    color: #e0e0e0;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #game-container {
+    width: 960px;
+    height: 640px;
+    background-color: #2b2927;
+    border: 4px solid #4a4540;
+    box-shadow: 0 0 20px rgba(0,0,0,0.8);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #top-bar {
+    height: 45px;
+    background-color: #1f1d1b;
+    border-bottom: 2px solid #4a4540;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+    font-family: 'Consolas', 'Malgun Gothic', monospace;
+    font-size: 16px;
+  }
+  .stat-highlight { color: #8fbc8f; font-weight: bold; }
+  .stat-warn { color: #cd5c5c; font-weight: bold; }
+
+  .screen {
+    display: none;
+    flex: 1;
+    padding: 25px;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .screen.active { display: flex; }
+
+  #morning-screen {
+    background-color: #262422;
+    align-items: center;
+    justify-content: center;
+  }
+  .newspaper {
+    width: 550px;
+    background-color: #dcd5c5;
+    color: #1a1a1a;
+    padding: 30px;
+    border: 2px solid #8c8270;
+    box-shadow: 5px 5px 15px rgba(0,0,0,0.5);
+  }
+  .newspaper h1 {
+    text-align: center;
+    border-bottom: 3px double #1a1a1a;
+    padding-bottom: 10px;
+    margin-bottom: 15px;
+    font-size: 28px;
+    letter-spacing: 2px;
+  }
+  .newspaper .date { text-align: right; font-size: 13px; margin-bottom: 15px; font-weight: bold; }
+  .rule-box {
+    background-color: #cbbba0;
+    padding: 15px;
+    border-left: 4px solid #8b0000;
+    margin-top: 15px;
+  }
+  .rule-box h3 { color: #8b0000; margin-bottom: 8px; }
+  .rule-box ul { padding-left: 20px; line-height: 1.6; }
+
+  #booth-screen {
+    flex-direction: row;
+    padding: 0;
+  }
+  #booth-left {
+    width: 35%;
+    background-color: #363330;
+    border-right: 4px solid #1f1d1b;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 15px;
+  }
+  #window-frame {
+    height: 260px;
+    background-color: #1c2226;
+    border: 6px solid #4a4540;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+  .person-avatar {
+    width: 120px;
+    height: 160px;
+    background-color: #555;
+    border-radius: 60px 60px 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 25px;
+    transition: transform 0.3s;
+  }
+  .person-face {
+    width: 60px;
+    height: 70px;
+    background-color: #d2b48c;
+    border-radius: 30px;
+    position: relative;
+  }
+  .person-eyes {
+    display: flex;
+    justify-content: space-around;
+    padding: 25px 12px 0;
+  }
+  .eye { width: 8px; height: 8px; background: #111; border-radius: 50%; }
+  #dialogue-box {
+    background-color: #1f1d1b;
+    border: 1px solid #555;
+    padding: 12px;
+    height: 120px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #ccc;
+  }
+  #rule-reminder {
+    background-color: #2b2620;
+    border: 1px solid #6e5d4f;
+    padding: 10px;
+    font-size: 12px;
+    color: #e6d5b8;
+  }
+
+  #booth-right {
+    width: 65%;
+    background-color: #423c35;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+  }
+  #desk-area {
+    display: flex;
+    gap: 20px;
+    flex: 1;
+    align-items: flex-start;
+  }
+  .document {
+    width: 260px;
+    background-color: #e8e2d5;
+    color: #1a1a1a;
+    border: 2px solid #8c8270;
+    padding: 15px;
+    box-shadow: 3px 3px 10px rgba(0,0,0,0.4);
+    font-size: 13px;
+  }
+  .passport {
+    background-color: #d9e2ec;
+    border-top: 15px solid #2b4c7e;
+  }
+  .permit {
+    background-color: #e6ecd9;
+    border-top: 15px solid #3b6e3b;
+  }
+  .doc-title {
+    font-weight: bold;
+    font-size: 16px;
+    text-align: center;
+    border-bottom: 1px solid #777;
+    padding-bottom: 5px;
+    margin-bottom: 10px;
+  }
+  .doc-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    border-bottom: 1px dashed #aaa;
+    padding-bottom: 2px;
+  }
+  .doc-label { color: #555; font-size: 12px; }
+  .doc-val { font-weight: bold; font-family: 'Consolas', 'Malgun Gothic', monospace; }
+
+  #stamp-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 20px;
+    padding-top: 15px;
+    border-top: 2px solid #2b2927;
+  }
+  .btn-stamp {
+    padding: 15px 35px;
+    font-size: 18px;
+    font-weight: bold;
+    border: 3px solid;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: transform 0.1s;
+  }
+  .btn-stamp:active { transform: scale(0.95); }
+  .btn-approve {
+    background-color: #2e4d36;
+    color: #8fbc8f;
+    border-color: #8fbc8f;
+  }
+  .btn-approve:hover { background-color: #3a6144; }
+  .btn-deny {
+    background-color: #5c2626;
+    color: #f08080;
+    border-color: #f08080;
+  }
+  .btn-deny:hover { background-color: #753030; }
+
+  #stamp-overlay {
+    position: absolute;
+    top: 40%;
+    left: 35%;
+    font-size: 42px;
+    font-weight: bold;
+    padding: 10px 25px;
+    border: 5px solid;
+    transform: rotate(-15deg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .stamp-approved { color: #228b22; border-color: #228b22; background: rgba(255,255,255,0.8); }
+  .stamp-denied { color: #b22222; border-color: #b22222; background: rgba(255,255,255,0.8); }
+
+  #settlement-screen {
+    align-items: center;
+    justify-content: center;
+  }
+  .ledger-box {
+    width: 500px;
+    background-color: #22201e;
+    border: 2px solid #555;
+    padding: 25px;
+  }
+  .ledger-box h2 { text-align: center; margin-bottom: 20px; color: #dcd5c5; }
+  .ledger-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #3a3a3a;
+    font-size: 16px;
+  }
+  .toggle-btn {
+    padding: 5px 12px;
+    cursor: pointer;
+    background-color: #444;
+    color: #fff;
+    border: 1px solid #777;
+  }
+  .toggle-btn.on { background-color: #3b6e3b; border-color: #8fbc8f; }
+
+  #evening-screen {
+    align-items: center;
+    justify-content: center;
+  }
+  .activity-grid {
+    display: flex;
+    gap: 20px;
+    margin: 25px 0;
+  }
+  .activity-card {
+    width: 240px;
+    background-color: #33302d;
+    border: 2px solid #555;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .activity-card:hover {
+    border-color: #dcd5c5;
+    transform: translateY(-5px);
+  }
+  .activity-card h3 { margin-bottom: 10px; color: #e6d5b8; }
+  .activity-card p { font-size: 13px; color: #aaa; line-height: 1.4; }
+  #activity-result {
+    height: 60px;
+    text-align: center;
+    color: #8fbc8f;
+    font-size: 16px;
+    margin-bottom: 15px;
+  }
+
+  .btn-main {
+    padding: 12px 30px;
+    font-size: 16px;
+    font-weight: bold;
+    background-color: #dcd5c5;
+    color: #1a1a1a;
+    border: none;
+    cursor: pointer;
+    margin-top: 15px;
+  }
+  .btn-main:hover { background-color: #ffffff; }
+
+  #gameover-screen {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  #gameover-screen h1 { color: #cd5c5c; font-size: 36px; margin-bottom: 15px; }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <div id="top-bar">
+    <div>날짜: <span id="ui-day" class="stat-highlight">1일차</span> (1982.11.23)</div>
+    <div>잔고: <span id="ui-money" class="stat-highlight">20 크레딧</span></div>
+    <div>가족 상태: <span id="ui-family" class="stat-highlight">건강함</span></div>
+    <div>남은 입국자: <span id="ui-queue" class="stat-highlight">4명</span></div>
+  </div>
+
+  <div id="morning-screen" class="screen active">
+    <div class="newspaper">
+      <h1>아스토츠카 일보</h1>
+      <div class="date" id="news-date">1982년 11월 23일</div>
+      <p id="news-headline">그레스틴 국경 검문소가 6년 만에 재개방되었습니다. 위대한 조국에 영광을!</p>
+      <div class="rule-box">
+        <h3>[금일 국경 심사 지침]</h3>
+        <ul id="news-rules">
+          <li>모든 입국자는 유효한 여권을 소지해야 합니다.</li>
+          <li>만료된 여권은 즉시 거부하십시오.</li>
+        </ul>
+      </div>
+    </div>
+    <button class="btn-main" onclick="startWork()">심사대로 이동</button>
+  </div>
+
+  <div id="booth-screen" class="screen">
+    <div id="booth-left">
+      <div id="window-frame">
+        <div class="person-avatar" id="person-avatar">
+          <div class="person-face" id="person-face">
+            <div class="person-eyes">
+              <div class="eye"></div>
+              <div class="eye"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="dialogue-box">
+        <strong style="color:#8fbc8f;">[입국자]</strong><br>
+        <span id="applicant-speech">"여권 여기 있습니다."</span>
+      </div>
+      <div id="rule-reminder">
+        <strong>[금일 확인 사항]</strong><br>
+        <span id="booth-rules-text"></span>
+      </div>
+    </div>
+
+    <div id="booth-right">
+      <div id="desk-area">
+        <div class="document passport">
+          <div class="doc-title">여권 (PASSPORT)</div>
+          <div class="doc-row"><span class="doc-label">성명:</span><span class="doc-val" id="doc-name">-</span></div>
+          <div class="doc-row"><span class="doc-label">국가:</span><span class="doc-val" id="doc-nation">-</span></div>
+          <div class="doc-row"><span class="doc-label">성별:</span><span class="doc-val" id="doc-sex">-</span></div>
+          <div class="doc-row"><span class="doc-label">만료일:</span><span class="doc-val" id="doc-exp">-</span></div>
+          <div class="doc-row"><span class="doc-label">여권번호:</span><span class="doc-val" id="doc-id">-</span></div>
+        </div>
+
+        <div class="document permit" id="doc-permit" style="display:none;">
+          <div class="doc-title">입국 허가증 (PERMIT)</div>
+          <div class="doc-row"><span class="doc-label">성명:</span><span class="doc-val" id="perm-name">-</span></div>
+          <div class="doc-row"><span class="doc-label">여권번호:</span><span class="doc-val" id="perm-id">-</span></div>
+          <div class="doc-row"><span class="doc-label">방문목적:</span><span class="doc-val" id="perm-purpose">-</span></div>
+          <div class="doc-row"><span class="doc-label">체류기간:</span><span class="doc-val" id="perm-duration">-</span></div>
+        </div>
+      </div>
+
+      <div id="stamp-overlay">승인됨</div>
+
+      <div id="stamp-controls">
+        <button class="btn-stamp btn-deny" onclick="judgeApplicant(false)">거부 (DENY)</button>
+        <button class="btn-stamp btn-approve" onclick="judgeApplicant(true)">승인 (APPROVE)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settlement-screen" class="screen">
+    <div class="ledger-box">
+      <h2>금일 근무 결산 및 생활비 정산</h2>
+      <div class="ledger-row">
+        <span>기본 급여 및 심사 수당:</span>
+        <span id="settle-income" class="stat-highlight">+0 크레딧</span>
+      </div>
+      <div class="ledger-row">
+        <span>오심 벌금:</span>
+        <span id="settle-penalty" class="stat-warn">-0 크레딧</span>
+      </div>
+      <div class="ledger-row">
+        <span>임대료 (필수):</span>
+        <span class="stat-warn">-10 크레딧</span>
+      </div>
+      <div class="ledger-row">
+        <span>식비 (10 크레딧):</span>
+        <button id="btn-food" class="toggle-btn on" onclick="toggleExpense('food')">지출함 (ON)</button>
+      </div>
+      <div class="ledger-row">
+        <span>난방비 (10 크레딧):</span>
+        <button id="btn-heat" class="toggle-btn on" onclick="toggleExpense('heat')">지출함 (ON)</button>
+      </div>
+      <div class="ledger-row" style="border-top: 2px solid #777; margin-top: 10px; font-weight: bold;">
+        <span>정산 후 예상 잔고:</span>
+        <span id="settle-total">0 크레딧</span>
+      </div>
+    </div>
+    <button class="btn-main" onclick="confirmSettlement()">정산 완료 및 퇴근</button>
+  </div>
+
+  <div id="evening-screen" class="screen">
+    <h2>근무 종료 후 시간</h2>
+    <p style="color:#aaa; margin-top:5px;">내일 출근 전까지 무엇을 하시겠습니까? (1가지 선택)</p>
+    
+    <div class="activity-grid" id="activity-choices">
+      <div class="activity-card" onclick="doEveningActivity('rest')">
+        <h3>가족과 휴식</h3>
+        <p>피로를 풀고 가족을 돌봅니다.<br>(가족 건강 상태 회복)</p>
+      </div>
+      <div class="activity-card" onclick="doEveningActivity('radio')">
+        <h3>단파 라디오 청취</h3>
+        <p>외부 소식을 엿듣습니다.<br>(내일 발생할 이슈 힌트 획득)</p>
+      </div>
+      <div class="activity-card" onclick="doEveningActivity('sidejob')">
+        <h3>서류 대필 아르바이트</h3>
+        <p>밤늦게까지 부업을 합니다.<br>(+5 크레딧 획득, 가족 피로 증가)</p>
+      </div>
+    </div>
+
+    <div id="activity-result"></div>
+    <button class="btn-main" id="btn-next-day" style="display:none;" onclick="nextDay()">잠자리에 들기 (다음 날로)</button>
+  </div>
+
+  <div id="gameover-screen" class="screen">
+    <h1>심사관 해고 및 체포</h1>
+    <p id="gameover-reason" style="font-size:18px; margin-bottom:25px; color:#ccc;"></p>
+    <button class="btn-main" onclick="location.reload()">처음부터 다시 시작</button>
+  </div>
+</div>
+
+<script>
+  let state = {
+    day: 1,
+    money: 20,
+    familyHealth: 100,
+    applicantsLeft: 4,
+    todayEarned: 0,
+    todayPenalty: 0,
+    payFood: true,
+    payHeat: true,
+    currentApplicant: null,
+    isProcessing: false
+  };
+
+  const dayConfigs = {
+    1: {
+      date: "1982.11.23",
+      headline: "그레스틴 국경 검문소가 6년 만에 재개방되었습니다. 위대한 조국에 영광을!",
+      rules: [
+        "오늘 날짜는 1982.11.23 입니다.",
+        "만료일이 지난 여권은 거부하십시오."
+      ],
+      bannedNation: null,
+      requirePermit: false
+    },
+    2: {
+      date: "1982.11.24",
+      headline: "이웃 국가 '콜레치아'와의 외교 갈등이 심화되고 있습니다.",
+      rules: [
+        "오늘 날짜는 1982.11.24 입니다.",
+        "만료된 여권은 거부하십시오.",
+        "콜레치아(Kolechia) 국민의 입국을 전면 금지합니다."
+      ],
+      bannedNation: "콜레치아",
+      requirePermit: false
+    },
+    3: {
+      date: "1982.11.25",
+      headline: "밀입국자 방지를 위해 오늘부터 입국 허가증 제도가 도입됩니다.",
+      rules: [
+        "오늘 날짜는 1982.11.25 입니다.",
+        "모든 입국자는 '입국 허가증'을 함께 제출해야 합니다.",
+        "여권과 허가증의 이름 및 여권번호가 일치해야 합니다.",
+        "콜레치아 국민 입국 금지 유지."
+      ],
+      bannedNation: "콜레치아",
+      requirePermit: true
+    }
+  };
+
+  const names = ["이반 페트로프", "안나 카레니나", "빅토르 크룸", "엘레나 로스토바", "드미트리 볼코프", "소피아 마르코바", "알렉세이 이바노프"];
+  const nations = ["아스토츠카", "오브리스탄", "안테그리아", "콜레치아", "리퍼블리아"];
+  const purposes = ["관광", "사업", "친척 방문", "환승"];
+  const skinColors = ["#d2b48c", "#e0ac69", "#c68642", "#f1c27d"];
+  const shirtColors = ["#4a5568", "#2d3748", "#744210", "#22543d", "#553c9a"];
+
+  function showScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+    updateTopBar();
+  }
+
+  function updateTopBar() {
+    const config = getDayConfig();
+    document.getElementById('ui-day').innerText = `${state.day}일차 (${config.date})`;
+    document.getElementById('ui-money').innerText = `${state.money} 크레딧`;
+    document.getElementById('ui-money').className = state.money < 0 ? 'stat-warn' : 'stat-highlight';
+    
+    let famText = "건강함";
+    let famClass = "stat-highlight";
+    if (state.familyHealth <= 40) { famText = "위독함"; famClass = "stat-warn"; }
+    else if (state.familyHealth <= 70) { famText = "추위/굶주림"; famClass = "stat-warn"; }
+    
+    const famEl = document.getElementById('ui-family');
+    famEl.innerText = famText;
+    famEl.className = famClass;
+
+    document.getElementById('ui-queue').innerText = `${state.applicantsLeft}명`;
+  }
+
+  function getDayConfig() {
+    return dayConfigs[state.day] || dayConfigs[3];
+  }
+
+  function setupMorning() {
+    const config = getDayConfig();
+    document.getElementById('news-date').innerText = config.date;
+    document.getElementById('news-headline').innerText = config.headline;
+    
+    const ruleList = document.getElementById('news-rules');
+    ruleList.innerHTML = "";
+    config.rules.forEach(r => {
+      const li = document.createElement('li');
+      li.innerText = r;
+      ruleList.appendChild(li);
+    });
+
+    showScreen('morning-screen');
+  }
+
+  function startWork() {
+    state.applicantsLeft = 4;
+    state.todayEarned = 0;
+    state.todayPenalty = 0;
+    
+    const config = getDayConfig();
+    document.getElementById('booth-rules-text').innerHTML = config.rules.map(r => "• " + r).join("<br>");
+    
+    showScreen('booth-screen');
+    nextApplicant();
+  }
+
+  function generateApplicant() {
+    const config = getDayConfig();
+    const isValid = Math.random() > 0.45;
+    
+    let name = names[Math.floor(Math.random() * names.length)];
+    let nation = nations[Math.floor(Math.random() * nations.length)];
+    let sex = Math.random() > 0.5 ? "남 (M)" : "여 (F)";
+    let id = "P" + Math.floor(10000 + Math.random() * 90000);
+    let expYear = 1983 + Math.floor(Math.random() * 3);
+    let expMonth = String(Math.floor(1 + Math.random() * 12)).padStart(2, '0');
+    let expDay = String(Math.floor(1 + Math.random() * 28)).padStart(2, '0');
+    let exp = `${expYear}.${expMonth}.${expDay}`;
+
+    let hasPermit = config.requirePermit;
+    let permName = name;
+    let permId = id;
+    let rejectReason = "";
+
+    if (isValid && config.bannedNation && nation === config.bannedNation) {
+      nation = "아스토츠카";
+    }
+
+    if (!isValid) {
+      const errorTypes = ["expired"];
+      if (config.bannedNation) errorTypes.push("bannedNation");
+      if (config.requirePermit) errorTypes.push("noPermit", "mismatchId");
+
+      const chosenError = errorTypes[Math.floor(Math.random() * errorTypes.length)];
+
+      if (chosenError === "expired") {
+        exp = "1981.05.12";
+        rejectReason = "여권 유효기간 만료";
+      } else if (chosenError === "bannedNation") {
+        nation = config.bannedNation;
+        rejectReason = `${config.bannedNation} 국민 입국 금지 위반`;
+      } else if (chosenError === "noPermit") {
+        hasPermit = false;
+        rejectReason = "필수 서류(입국 허가증) 미소지";
+      } else if (chosenError === "mismatchId") {
+        permId = "P" + Math.floor(10000 + Math.random() * 90000);
+        rejectReason = "여권과 허가증의 여권번호 불일치";
+      }
+    }
+
+    return {
+      isValid,
+      rejectReason,
+      name,
+      nation,
+      sex,
+      exp,
+      id,
+      hasPermit,
+      permName,
+      permId,
+      purpose: purposes[Math.floor(Math.random() * purposes.length)],
+      duration: "14일"
+    };
+  }
+
+  function nextApplicant() {
+    if (state.applicantsLeft <= 0) {
+      endWork();
+      return;
+    }
+
+    state.isProcessing = false;
+    document.getElementById('stamp-overlay').style.opacity = 0;
+
+    const avatar = document.getElementById('person-avatar');
+    const face = document.getElementById('person-face');
+    avatar.style.backgroundColor = shirtColors[Math.floor(Math.random() * shirtColors.length)];
+    face.style.backgroundColor = skinColors[Math.floor(Math.random() * skinColors.length)];
+
+    const app = generateApplicant();
+    state.currentApplicant = app;
+
+    document.getElementById('applicant-speech').innerText = app.hasPermit 
+      ? `"여권과 입국 허가증입니다. 확인해 주십시오."` 
+      : `"입국 심사를 받으러 왔습니다. 여권 여기 있습니다."`;
+
+    document.getElementById('doc-name').innerText = app.name;
+    document.getElementById('doc-nation').innerText = app.nation;
+    document.getElementById('doc-sex').innerText = app.sex;
+    document.getElementById('doc-exp').innerText = app.exp;
+    document.getElementById('doc-id').innerText = app.id;
+
+    const permitEl = document.getElementById('doc-permit');
+    if (app.hasPermit) {
+      permitEl.style.display = "block";
+      document.getElementById('perm-name').innerText = app.permName;
+      document.getElementById('perm-id').innerText = app.permId;
+      document.getElementById('perm-purpose').innerText = app.purpose;
+      document.getElementById('perm-duration').innerText = app.duration;
+    } else {
+      permitEl.style.display = "none";
+    }
+
+    updateTopBar();
+  }
+
+  function judgeApplicant(approved) {
+    if (state.isProcessing) return;
+    state.isProcessing = true;
+
+    const app = state.currentApplicant;
+    const isCorrect = (approved === app.isValid);
+
+    const stampEl = document.getElementById('stamp-overlay');
+    stampEl.innerText = approved ? "승인됨 (APPROVED)" : "거부됨 (DENIED)";
+    stampEl.className = approved ? "stamp-approved" : "stamp-denied";
+    stampEl.style.opacity = 1;
+
+    if (isCorrect) {
+      state.todayEarned += 10;
+      document.getElementById('applicant-speech').innerHTML = `<span style="color:#8fbc8f;">[정상 처리 완료] +10 크레딧</span>`;
+    } else {
+      state.todayPenalty += 5;
+      const reason = app.isValid ? "정상 입국자를 부당하게 거부했습니다." : `위반 사항을 놓쳤습니다 (${app.rejectReason})`;
+      document.getElementById('applicant-speech').innerHTML = `<span style="color:#cd5c5c;">[경고장 발부: 오심] -5 크레딧<br>${reason}</span>`;
+    }
+
+    state.applicantsLeft--;
+    updateTopBar();
+
+    setTimeout(() => {
+      nextApplicant();
+    }, 1500);
+  }
+
+  function endWork() {
+    state.payFood = true;
+    state.payHeat = true;
+    updateSettlementUI();
+    showScreen('settlement-screen');
+  }
+
+  function toggleExpense(type) {
+    if (type === 'food') state.payFood = !state.payFood;
+    if (type === 'heat') state.payHeat = !state.payHeat;
+    updateSettlementUI();
+  }
+
+  function updateSettlementUI() {
+    document.getElementById('settle-income').innerText = `+${state.todayEarned} 크레딧`;
+    document.getElementById('settle-penalty').innerText = `-${state.todayPenalty} 크레딧`;
+
+    const btnFood = document.getElementById('btn-food');
+    btnFood.innerText = state.payFood ? "지출함 (-10)" : "굶기 (0)";
+    btnFood.className = state.payFood ? "toggle-btn on" : "toggle-btn";
+
+    const btnHeat = document.getElementById('btn-heat');
+    btnHeat.innerText = state.payHeat ? "지출함 (-10)" : "난방 끄기 (0)";
+    btnHeat.className = state.payHeat ? "toggle-btn on" : "toggle-btn";
+
+    const rent = 10;
+    const foodCost = state.payFood ? 10 : 0;
+    const heatCost = state.payHeat ? 10 : 0;
+    const expectedTotal = state.money + state.todayEarned - state.todayPenalty - rent - foodCost - heatCost;
+
+    const totalEl = document.getElementById('settle-total');
+    totalEl.innerText = `${expectedTotal} 크레딧`;
+    totalEl.className = expectedTotal < 0 ? "stat-warn" : "stat-highlight";
+  }
+
+  function confirmSettlement() {
+    const rent = 10;
+    const foodCost = state.payFood ? 10 : 0;
+    const heatCost = state.payHeat ? 10 : 0;
+
+    state.money = state.money + state.todayEarned - state.todayPenalty - rent - foodCost - heatCost;
+
+    if (!state.payFood) state.familyHealth -= 35;
+    if (!state.payHeat) state.familyHealth -= 35;
+
+    if (state.money < 0) {
+      triggerGameOver("임대료와 생활비를 감당하지 못해 파산했습니다. 국경 수비대가 당신을 연행했습니다.");
+      return;
+    }
+    if (state.familyHealth <= 0) {
+      triggerGameOver("굶주림과 추위로 인해 가족이 모두 쓰러졌습니다. 더 이상 일을 계속할 수 없습니다.");
+      return;
+    }
+
+    document.getElementById('activity-choices').style.display = "flex";
+    document.getElementById('activity-result').innerText = "";
+    document.getElementById('btn-next-day').style.display = "none";
+    showScreen('evening-screen');
+  }
+
+  function doEveningActivity(type) {
+    document.getElementById('activity-choices').style.display = "none";
+    const resultEl = document.getElementById('activity-result');
+
+    if (type === 'rest') {
+      state.familyHealth = Math.min(100, state.familyHealth + 25);
+      resultEl.innerText = "가족과 따뜻한 차를 마시며 휴식을 취했습니다. (가족 건강 +25)";
+    } else if (type === 'radio') {
+      const nextConfig = dayConfigs[state.day + 1] || dayConfigs[3];
+      resultEl.innerText = `[라디오 속보] 내일 국경 지침 예고: "${nextConfig.headline}"`;
+    } else if (type === 'sidejob') {
+      state.money += 5;
+      state.familyHealth -= 15;
+      resultEl.innerText = "밤새 서류 대필 아르바이트를 했습니다. (+5 크레딧 / 가족 건강 -15)";
+      
+      if (state.familyHealth <= 0) {
+        setTimeout(() => {
+          triggerGameOver("무리한 야간 작업 중 가족의 병세가 악화되어 비극을 맞이했습니다.");
+        }, 1200);
+        return;
+      }
+    }
+
+    updateTopBar();
+    document.getElementById('btn-next-day').style.display = "inline-block";
+  }
+
+  function nextDay() {
+    state.day++;
+    setupMorning();
+  }
+
+  function triggerGameOver(reason) {
+    document.getElementById('gameover-reason').innerText = reason;
+    showScreen('gameover-screen');
+  }
+
+  setupMorning();
+</script>
+</body>
+</html>
