@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>메트로이드바니아 플랫포머 UI 시뮬레이터</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #080b10;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  header {
+    width: 100%;
+    max-width: 1120px;
+    background: #101622;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .group-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-right: 4px;
+    letter-spacing: 0.04em;
+  }
+  button {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover {
+    background: #283548;
+    color: #ffffff;
+  }
+  button.active {
+    background: #0ea5e9;
+    color: #04131c;
+    border-color: #38bdf8;
+    box-shadow: 0 0 12px rgba(14, 165, 233, 0.45);
+  }
+  button.action-btn {
+    background: #172033;
+    border-color: #475569;
+    font-size: 12px;
+  }
+  button.action-btn:active {
+    transform: scale(0.96);
+  }
+  .viewport-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 1120px;
+    aspect-ratio: 16 / 9;
+    background: #05080f;
+    border: 2px solid #1e293b;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  }
+  #rasterCanvas, #vectorSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #rasterCanvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .hidden {
+    display: none !important;
+  }
+  footer {
+    width: 100%;
+    max-width: 1120px;
+    margin-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 13px;
+    color: #94a3b8;
+    background: #101622;
+    padding: 12px 18px;
+    border-radius: 10px;
+    border: 1px solid #1e293b;
+  }
+  .desc-badge {
+    display: inline-block;
+    background: #0ea5e922;
+    color: #38bdf8;
+    border: 1px solid #0ea5e955;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .key-hint {
+    color: #64748b;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="control-group" id="renderGroup">
+    <span class="group-label">렌더링 방식:</span>
+    <button data-render="vector" class="active">벡터 방식 (Vector SVG)</button>
+    <button data-render="raster">래스터 방식 (Pixel Art)</button>
+  </div>
+
+  <div class="control-group" id="uiTypeGroup">
+    <span class="group-label">UI 표현 유형:</span>
+    <button data-uitype="non-diegetic" class="active">비디제틱 (Non-Diegetic)</button>
+    <button data-uitype="diegetic">디제틱 (Diegetic)</button>
+    <button data-uitype="spatial">공간형 (Spatial)</button>
+    <button data-uitype="meta">메타 (Meta)</button>
+  </div>
+
+  <div class="control-group">
+    <span class="group-label">액션 테스트:</span>
+    <button class="action-btn" id="btnDamage">피격 (-25 HP)</button>
+    <button class="action-btn" id="btnHeal">에너지 회복 (+30)</button>
+    <button class="action-btn" id="btnShoot">미사일 발사 (-2)</button>
+    <button class="action-btn" id="btnReward">적 처치 (+점수/골드/EXP)</button>
+  </div>
+</header>
+
+<div class="viewport-wrapper">
+  <canvas id="rasterCanvas" width="320" height="180" class="hidden"></canvas>
+  <svg id="vectorSvg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice"></svg>
+</div>
+
+<footer>
+  <div id="statusDesc">
+    <span class="desc-badge">비디제틱 + 벡터</span>
+    <span>메트로이드 스타일의 클래식 화면 고정 HUD: 좌상단 에너지 탱크와 미사일 슬롯, 우상단 방 격자 미니맵과 프레임 수, 하단 퀘스트/재화/경험치 바가 배치됩니다.</span>
+  </div>
+  <div class="key-hint">조작: 방향키(이동/점프) · Space(미사일 발사)</div>
+</footer>
+
+<script>
+(() => {
+  const state = {
+    renderMode: 'vector',
+    uiType: 'non-diegetic',
+    hp: 145,
+    maxHp: 199,
+    missiles: 18,
+    maxMissiles: 25,
+    score: 24800,
+    gold: 640,
+    exp: 72,
+    fps: 60,
+    quest: '섹터 B: 모프 볼 모듈 확보',
+    player: {
+      x: 420,
+      y: 460,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      grounded: true,
+      flash: 0
+    },
+    projectiles: [],
+    particles: [],
+    keys: {},
+    time: 0,
+    lastFrameTime: performance.now(),
+    frameCounter: 0,
+    fpsTimer: 0
+  };
+
+  // 플랫포머 지형 플랫폼 (1280x720 기준)
+  const platforms = [
+    { x: 0, y: 560, w: 1280, h: 160 },     // 바닥
+    { x: 140, y: 420, w: 240, h: 28 },     // 좌측 중단 발판
+    { x: 520, y: 360, w: 240, h: 28 },     // 중앙 발판
+    { x: 880, y: 440, w: 260, h: 28 },     // 우측 발판
+    { x: 240, y: 240, w: 200, h: 24 },     // 좌상단 고지대
+    { x: 820, y: 220, w: 220, h: 24 }      // 우상단 고지대 (아이템 구역)
+  ];
+
+  // 메트로이드 스타일 방 격자 미니맵 (5x4)
+  const mapRooms = [
+    [0, 1, 1, 0, 0],
+    [1, 1, 2, 1, 3],
+    [0, 1, 0, 1, 0],
+    [0, 1, 1, 1, 0]
+  ]; // 0:미탐색, 1:탐색완료, 2:현재위치, 3:목표방
+
+  const descriptions = {
+    'non-diegetic': '메트로이드 스타일의 클래식 화면 고정 HUD: 좌상단 에너지 탱크와 미사일 슬롯, 우상단 방 격자 미니맵과 프레임 수, 하단 퀘스트/재화/경험치 바가 배치됩니다.',
+    'diegetic': '디제틱(Diegetic): 캐릭터의 파워 슈트 백팩 에너지 셀(체력), 암 캐논 홀로그램 탄창(탄약), 배경의 전술 터미널 모니터(미니맵·퀘스트·골드·점수·FPS)로 세계관 내부에 UI를 통합합니다.',
+    'spatial': '공간형(Spatial): 플레이어 발밑 원형 홀로그램 링(체력/경험치), 암 캐논 옆 부유 탄약 바, 캐릭터 상단 미니 레이더, 목표 방향 3D 웨이포인트 화살표로 공간상에 투영합니다.',
+    'meta': '메타(Meta): 화면 고정 패널을 제거하고 바이저 가장자리의 서리/균열 및 에너지 경고 비네트(체력), 조준선 주변 반원 게이지(탄약), 바이저 반사 데이터(미니맵·목표·점수·골드·EXP·FPS)로 표현합니다.'
+  };
+
+  const renderLabels = {
+    'vector': '벡터',
+    'raster': '래스터'
+  };
+  const uiLabels = {
+    'non-diegetic': '비디제틱',
+    'diegetic': '디제틱',
+    'spatial': '공간형',
+    'meta': '메타'
+  };
+
+  const svg = document.getElementById('vectorSvg');
+  const canvas = document.getElementById('rasterCanvas');
+  const ctx = canvas.getContext('2d');
+  const descEl = document.getElementById('statusDesc');
+
+  function updateDesc() {
+    descEl.innerHTML = `<span class="desc-badge">${uiLabels[state.uiType]} + ${renderLabels[state.renderMode]}</span><span>${descriptions[state.uiType]}</span>`;
+  }
+
+  document.querySelectorAll('#renderGroup button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#renderGroup button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.renderMode = btn.dataset.render;
+      if (state.renderMode === 'vector') {
+        svg.classList.remove('hidden');
+        canvas.classList.add('hidden');
+      } else {
+        canvas.classList.remove('hidden');
+        svg.classList.add('hidden');
+      }
+      updateDesc();
+    });
+  });
+
+  document.querySelectorAll('#uiTypeGroup button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#uiTypeGroup button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.uiType = btn.dataset.uitype;
+      updateDesc();
+    });
+  });
+
+  function spawnParticles(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1 + Math.random() * 4;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1,
+        life: 25 + Math.random() * 15,
+        color
+      });
+    }
+  }
+
+  function fireMissile() {
+    if (state.missiles <= 0) return;
+    state.missiles--;
+    const px = state.player.x + (state.player.facing > 0 ? 34 : -34);
+    const py = state.player.y - 46;
+    state.projectiles.push({
+      x: px,
+      y: py,
+      vx: state.player.facing * 14,
+      life: 70
+    });
+    spawnParticles(px, py, '#38bdf8', 5);
+  }
+
+  document.getElementById('btnDamage').addEventListener('click', () => {
+    state.hp = Math.max(0, state.hp - 25);
+    state.player.flash = 12;
+    spawnParticles(state.player.x, state.player.y - 45, '#ef4444', 12);
+  });
+
+  document.getElementById('btnHeal').addEventListener('click', () => {
+    state.hp = Math.min(state.maxHp, state.hp + 30);
+    spawnParticles(state.player.x, state.player.y - 45, '#22c55e', 10);
+  });
+
+  document.getElementById('btnShoot').addEventListener('click', () => {
+    fireMissile();
+  });
+
+  document.getElementById('btnReward').addEventListener('click', () => {
+    state.score += 1250;
+    state.gold += 85;
+    state.exp = (state.exp + 18) % 100;
+    state.missiles = Math.min(state.maxMissiles, state.missiles + 2);
+    spawnParticles(state.player.x, state.player.y - 60, '#facc15', 14);
+  });
+
+  window.addEventListener('keydown', e => {
+    state.keys[e.code] = true;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      fireMissile();
+    }
+  });
+  window.addEventListener('keyup', e => {
+    state.keys[e.code] = false;
+  });
+
+  function updatePhysics() {
+    state.time += 0.05;
+    const p = state.player;
+    if (p.flash > 0) p.flash--;
+
+    const moveSpeed = 5.5;
+    if (state.keys['ArrowLeft'] || state.keys['KeyA']) {
+      p.vx = -moveSpeed;
+      p.facing = -1;
+    } else if (state.keys['ArrowRight'] || state.keys['KeyD']) {
+      p.vx = moveSpeed;
+      p.facing = 1;
+    } else {
+      p.vx *= 0.78;
+    }
+
+    if ((state.keys['ArrowUp'] || state.keys['KeyW']) && p.grounded) {
+      p.vy = -13.5;
+      p.grounded = false;
+    }
+
+    p.vy += 0.65; // 중력
+    const prevY = p.y;
+    p.x += p.vx;
+    p.y += p.vy;
+
+    if (p.x < 40) p.x = 40;
+    if (p.x > 1240) p.x = 1240;
+
+    p.grounded = false;
+    for (const plat of platforms) {
+      if (
+        p.vy >= 0 &&
+        prevY <= plat.y + 8 &&
+        p.y >= plat.y &&
+        p.x + 18 >= plat.x &&
+        p.x - 18 <= plat.x + plat.w
+      ) {
+        p.y = plat.y;
+        p.vy = 0;
+        p.grounded = true;
+      }
+    }
+
+    // 투사체 업데이트
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const proj = state.projectiles[i];
+      proj.x += proj.vx;
+      proj.life--;
+      if (proj.life <= 0 || proj.x < 0 || proj.x > 1280) {
+        spawnParticles(proj.x, proj.y, '#fb923c', 6);
+        state.projectiles.splice(i, 1);
+      }
+    }
+
+    // 파티클 업데이트
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.life--;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+  }
+
+  // ==================== 벡터 (SVG) 렌더링 ====================
+  function renderVector() {
+    const p = state.player;
+    const hpRatio = state.hp / state.maxHp;
+    const missileRatio = state.missiles / state.maxMissiles;
+    const pulse = 0.7 + 0.3 * Math.sin(state.time * 2);
+
+    let out = `
+      <defs>
+        <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#060d18"/>
+          <stop offset="60%" stop-color="#0d1b2a"/>
+          <stop offset="100%" stop-color="#13263a"/>
+        </linearGradient>
+        <linearGradient id="platGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#29435c"/>
+          <stop offset="100%" stop-color="#101d2b"/>
+        </linearGradient>
+        <radialGradient id="metaDanger" cx="50%" cy="50%" r="55%">
+          <stop offset="55%" stop-color="rgba(239,68,68,0)"/>
+          <stop offset="100%" stop-color="rgba(220,38,38,${Math.max(0.12, (1 - hpRatio) * 0.75)})"/>
+        </radialGradient>
+      </defs>
+
+      <!-- 배경 동굴/기지 구조물 -->
+      <rect width="1280" height="720" fill="url(#bgGrad)"/>
+      <g opacity="0.18" stroke="#38bdf8" stroke-width="1">
+        <path d="M0 120 H1280 M0 280 H1280 M0 440 H1280 M200 0 V720 M640 0 V720 M1080 0 V720"/>
+      </g>
+      <!-- 배경 에너지 코어 파이프 -->
+      <rect x="90" y="0" width="26" height="560" fill="#0f2336" stroke="#1e3a5f" stroke-width="2"/>
+      <rect x="1150" y="0" width="26" height="560" fill="#0f2336" stroke="#1e3a5f" stroke-width="2"/>
+
+      <!-- 디제틱 UI용 배경 전술 터미널 (세계관 내 오브젝트) -->
+      <g transform="translate(550, 225)">
+        <rect x="0" y="0" width="180" height="135" rx="6" fill="#091522" stroke="${state.uiType === 'diegetic' ? '#38bdf8' : '#1e3a5f'}" stroke-width="${state.uiType === 'diegetic' ? '3' : '1.5'}"/>
+        <rect x="75" y="135" width="30" height="15" fill="#1e293b"/>
+        ${state.uiType === 'diegetic' ? `
+          <rect x="8" y="8" width="164" height="119" rx="3" fill="#062033"/>
+          <text x="16" y="24" fill="#38bdf8" font-size="11" font-weight="bold" font-family="monospace">SYS.LOG // ${state.fps} FPS</text>
+          <text x="16" y="40" fill="#facc15" font-size="10" font-family="monospace">OBJ: 모프 볼 모듈 확보</text>
+          <text x="16" y="55" fill="#e2e8f0" font-size="10" font-family="monospace">SCR:${state.score} | G:${state.gold}</text>
+          <text x="16" y="70" fill="#a855f7" font-size="10" font-family="monospace">SUIT EXP: ${state.exp}%</text>
+          <!-- 터미널 내부 미니맵 -->
+          <g transform="translate(16, 78)">
+            ${mapRooms.map((row, r) => row.map((cell, c) => {
+              if (!cell) return '';
+              const col = cell === 2 ? '#38bdf8' : (cell === 3 ? '#facc15' : '#1e40af');
+              return `<rect x="${c * 16}" y="${r * 10}" width="14" height="8" fill="${col}" stroke="#60a5fa" stroke-width="0.8"/>`;
+            }).join('')).join('')}
+          </g>
+        ` : `
+          <line x1="20" y1="30" x2="140" y2="30" stroke="#1e3a5f" stroke-width="2"/>
+          <line x1="20" y1="50" x2="110" y2="50" stroke="#1e3a5f" stroke-width="2"/>
+          <circle cx="145" cy="105" r="8" fill="#0ea5e9" opacity="0.3"/>
+        `}
+      </g>
+
+      <!-- 우상단 목표 아이템 (모프 볼 에너지 구) -->
+      <g transform="translate(930, 185)">
+        <circle cx="0" cy="0" r="${16 + pulse * 3}" fill="none" stroke="#facc15" stroke-width="2" opacity="0.5"/>
+        <circle cx="0" cy="0" r="11" fill="#f59e0b" stroke="#fef08a" stroke-width="2"/>
+      </g>
+
+      <!-- 플랫포머 지형 -->
+      ${platforms.map(pl => `
+        <g>
+          <rect x="${pl.x}" y="${pl.y}" width="${pl.w}" height="${pl.h}" rx="4" fill="url(#platGrad)" stroke="#38bdf8" stroke-width="1.5"/>
+          <line x1="${pl.x + 6}" y1="${pl.y + 4}" x2="${pl.x + pl.w - 6}" y2="${pl.y + 4}" stroke="#7dd3fc" stroke-width="2" opacity="0.6"/>
+        </g>
+      `).join('')}
+
+      <!-- 공간형(Spatial) 발밑 원형 투영 링 -->
+      ${state.uiType === 'spatial' ? `
+        <g transform="translate(${p.x}, ${p.y})">
+          <ellipse cx="0" cy="0" rx="48" ry="12" fill="none" stroke="#1e293b" stroke-width="6"/>
+          <ellipse cx="0" cy="0" rx="48" ry="12" fill="none" stroke="#22c55e" stroke-width="5"
+            stroke-dasharray="${Math.round(hpRatio * 195)} 200"/>
+          <ellipse cx="0" cy="0" rx="58" ry="15" fill="none" stroke="#a855f7" stroke-width="2.5"
+            stroke-dasharray="${Math.round((state.exp / 100) * 235)} 240" opacity="0.85"/>
+        </g>
+      ` : ''}
+
+      <!-- 메트로이드 헌터 스타일 플레이어 캐릭터 -->
+      <g transform="translate(${p.x}, ${p.y}) scale(${p.facing}, 1)">
+        <!-- 다리 -->
+        <rect x="-14" y="-34" width="10" height="34" rx="3" fill="${p.flash > 0 ? '#ffffff' : '#b91c1c'}"/>
+        <rect x="4" y="-34" width="10" height="34" rx="3" fill="${p.flash > 0 ? '#ffffff' : '#991b1b'}"/>
+        <!-- 몸통 파워 슈트 -->
+        <path d="M-18 -68 L18 -68 L14 -32 L-14 -32 Z" fill="${p.flash > 0 ? '#ffffff' : '#ea580c'}" stroke="#fdba74" stroke-width="1.5"/>
+        <!-- 어깨 장갑 (Varia Shoulder) -->
+        <circle cx="-16" cy="-64" r="12" fill="#dc2626" stroke="#fca5a5" stroke-width="1.5"/>
+        <!-- 헬멧 & 바이저 -->
+        <rect x="-13" y="-92" width="26" height="22" rx="8" fill="#dc2626" stroke="#fca5a5" stroke-width="1.5"/>
+        <polygon points="2,-86 14,-84 14,-77 2,-79" fill="#4ade80"/>
+        <!-- 암 캐논 (Arm Cannon) -->
+        <rect x="10" y="-58" width="28" height="14" rx="4" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.5"/>
+        <rect x="34" y="-56" width="6" height="10" fill="#38bdf8"/>
+
+        <!-- 디제틱(Diegetic): 슈트 등받이 에너지 셀 & 암 캐논 홀로그램 탄약 -->
+        ${state.uiType === 'diegetic' ? `
+          <!-- 척추 에너지 셀 (체력) -->
+          <rect x="-24" y="-66" width="6" height="30" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+          <rect x="-23" y="${-37 - 28 * hpRatio}" width="4" height="${28 * hpRatio}" fill="${hpRatio > 0.3 ? '#22c55e' : '#ef4444'}"/>
+          <!-- 암 캐논 위 홀로그램 탄약 바 -->
+          <rect x="12" y="-68" width="26" height="5" rx="1" fill="#0f172a" stroke="#38bdf8" stroke-width="0.8"/>
+          <rect x="13" y="-67" width="${24 * missileRatio}" height="3" fill="#38bdf8"/>
+        ` : ''}
+      </g>
+
+      <!-- 공간형(Spatial): 캐릭터 부유 UI & 3D 웨이포인트 -->
+      ${state.uiType === 'spatial' ? `
+        <!-- 암 캐논 옆 부유 탄약 게이지 -->
+        <g transform="translate(${p.x + p.facing * 45}, ${p.y - 65})">
+          <rect x="-22" y="-12" width="44" height="14" rx="3" fill="rgba(15,23,42,0.85)" stroke="#38bdf8" stroke-width="1"/>
+          <text x="0" y="-2" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="bold" font-family="monospace">MSL ${state.missiles}</text>
+        </g>
+        <!-- 머리 위 공간 레이더 미니맵 & 상태 -->
+        <g transform="translate(${p.x - 45}, ${p.y - 148})">
+          <rect x="0" y="0" width="90" height="44" rx="5" fill="rgba(9,21,34,0.82)" stroke="#38bdf8" stroke-width="1"/>
+          <text x="6" y="12" fill="#e2e8f0" font-size="9" font-family="monospace">HP:${state.hp} ${state.fps}FPS</text>
+          <text x="6" y="23" fill="#facc15" font-size="9" font-family="monospace">${state.gold}G | ${state.score}</text>
+          <g transform="translate(55, 16)">
+            ${mapRooms.map((row, r) => row.map((cell, c) => {
+              if (!cell) return '';
+              const col = cell === 2 ? '#38bdf8' : (cell === 3 ? '#facc15' : '#1d4ed8');
+              return `<rect x="${c * 6}" y="${r * 5}" width="5" height="4" fill="${col}"/>`;
+            }).join('')).join('')}
+          </g>
+        </g>
+        <!-- 목표 지점 공간 웨이포인트 마커 -->
+        <g transform="translate(930, ${142 + Math.sin(state.time * 3) * 5})">
+          <polygon points="0,12 -10,-4 10,-4" fill="#facc15" stroke="#fef08a" stroke-width="1.5"/>
+          <rect x="-65" y="-26" width="130" height="18" rx="4" fill="rgba(15,23,42,0.88)" stroke="#facc15" stroke-width="1"/>
+          <text x="0" y="-14" text-anchor="middle" fill="#fef08a" font-size="10" font-weight="bold">목표: 모프 볼 (${Math.round(Math.hypot(930 - p.x, 185 - p.y))}m)</text>
+        </g>
+      ` : ''}
+
+      <!-- 발사된 미사일 -->
+      ${state.projectiles.map(pr => `
+        <g transform="translate(${pr.x}, ${pr.y})">
+          <ellipse cx="0" cy="0" rx="14" ry="5" fill="#38bdf8" opacity="0.4"/>
+          <rect x="-10" y="-3" width="20" height="6" rx="3" fill="#facc15" stroke="#ffffff" stroke-width="1"/>
+        </g>
+      `).join('')}
+
+      <!-- 파티클 -->
+      ${state.particles.map(pt => `
+        <circle cx="${pt.x}" cy="${pt.y}" r="3" fill="${pt.color}" opacity="${pt.life / 40}"/>
+      `).join('')}
+
+      <!-- ==================== 비디제틱 (Non-Diegetic) HUD ==================== -->
+      ${state.uiType === 'non-diegetic' ? `
+        <!-- 좌상단: 메트로이드 스타일 에너지 탱크 & 체력 수치 + 미사일 -->
+        <g transform="translate(24, 22)">
+          <rect x="0" y="0" width="310" height="86" rx="8" fill="rgba(9,16,28,0.86)" stroke="#38bdf8" stroke-width="1.5"/>
+          <!-- 에너지 탱크 박스 (100단위) -->
+          <rect x="14" y="12" width="14" height="14" rx="2" fill="${state.hp >= 100 ? '#38bdf8' : '#1e293b'}" stroke="#7dd3fc" stroke-width="1"/>
+          <rect x="33" y="12" width="14" height="14" rx="2" fill="${state.hp >= 199 ? '#38bdf8' : '#1e293b'}" stroke="#7dd3fc" stroke-width="1"/>
+          <text x="56" y="24" fill="#7dd3fc" font-size="13" font-weight="bold" font-family="monospace">ENERGY  ${String(state.hp).padStart(3, '0')}</text>
+          <rect x="14" y="32" width="180" height="12" rx="3" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+          <rect x="16" y="34" width="${176 * ((state.hp % 100) / 100 || (state.hp > 0 ? 1 : 0))}" height="8" rx="2" fill="${hpRatio > 0.3 ? '#22c55e' : '#ef4444'}"/>
+
+          <!-- 미사일 슬롯 -->
+          <g transform="translate(208, 12)">
+            <rect x="0" y="0" width="88" height="34" rx="4" fill="#0f172a" stroke="#f59e0b" stroke-width="1.2"/>
+            <text x="44" y="14" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="bold">MISSILE</text>
+            <text x="44" y="29" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold" font-family="monospace">${state.missiles}/${state.maxMissiles}</text>
+          </g>
+
+          <!-- 경험치(슈트 싱크로율) 바 -->
+          <text x="14" y="64" fill="#c084fc" font-size="11" font-weight="bold" font-family="monospace">EXP ${state.exp}%</text>
+          <rect x="78" y="54" width="218" height="10" rx="3" fill="#0f172a" stroke="#581c87" stroke-width="1"/>
+          <rect x="80" y="56" width="${214 * (state.exp / 100)}" height="6" rx="2" fill="#a855f7"/>
+        </g>
+
+        <!-- 우상단: 방 격자 미니맵 & 프레임 수(FPS) -->
+        <g transform="translate(1076, 22)">
+          <rect x="0" y="0" width="180" height="114" rx="8" fill="rgba(9,16,28,0.86)" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="12" y="20" fill="#38bdf8" font-size="11" font-weight="bold" font-family="monospace">MAP [SEC-B]</text>
+          <text x="168" y="20" text-anchor="end" fill="#4ade80" font-size="11" font-weight="bold" font-family="monospace">${state.fps} FPS</text>
+          <g transform="translate(25, 30)">
+            ${mapRooms.map((row, r) => row.map((cell, c) => {
+              const fill = cell === 0 ? '#0f172a' : (cell === 2 ? '#38bdf8' : (cell === 3 ? '#facc15' : '#1d4ed8'));
+              const stroke = cell === 0 ? '#1e293b' : '#93c5fd';
+              return `<rect x="${c * 26}" y="${r * 18}" width="24" height="16" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
+            }).join('')).join('')}
+          </g>
+        </g>
+
+        <!-- 하단 바: 퀘스트 목표, 점수, 골드 -->
+        <g transform="translate(24, 652)">
+          <rect x="0" y="0" width="1232" height="44" rx="8" fill="rgba(9,16,28,0.88)" stroke="#334155" stroke-width="1.5"/>
+          <circle cx="24" cy="22" r="6" fill="#facc15"/>
+          <text x="40" y="27" fill="#fef08a" font-size="14" font-weight="bold">퀘스트 목표: ${state.quest}</text>
+          <text x="960" y="27" text-anchor="end" fill="#e2e8f0" font-size="14" font-weight="bold" font-family="monospace">SCORE: ${state.score.toLocaleString()}</text>
+          <text x="1210" y="27" text-anchor="end" fill="#facc15" font-size="14" font-weight="bold" font-family="monospace">GOLD: ${state.gold} G</text>
+        </g>
+      ` : ''}
+
+      <!-- ==================== 메타 (Meta) UI ==================== -->
+      ${state.uiType === 'meta' ? `
+        <!-- 체력 상태에 따른 바이저 화면 외곽 비네트/균열 효과 -->
+        <rect width="1280" height="720" fill="url(#metaDanger)" pointer-events="none"/>
+        <!-- 헬멧 바이저 내부 프레임 실루엣 -->
+        <path d="M0 0 H1280 V720 H0 Z M60 40 L1220 40 L1245 360 L1220 680 L60 680 L35 360 Z"
+          fill="rgba(4, 12, 24, 0.42)" fill-rule="evenodd"/>
+        <path d="M60 40 L1220 40 L1245 360 L1220 680 L60 680 L35 360 Z"
+          fill="none" stroke="${hpRatio < 0.35 ? '#ef4444' : '#38bdf8'}" stroke-width="2" opacity="0.55"/>
+
+        <!-- 체력 낮을 때 바이저 균열 라인 -->
+        ${hpRatio < 0.6 ? `
+          <g stroke="rgba(248,113,113,0.65)" stroke-width="2" fill="none">
+            <polyline points="45,120 95,155 120,145 155,185"/>
+            <polyline points="95,155 85,195"/>
+          </g>
+        ` : ''}
+
+        <!-- 조준선(시선) 주변 반원 탄약 아크 -->
+        <g transform="translate(${p.x + p.facing * 95}, ${p.y - 50})">
+          <circle cx="0" cy="0" r="24" fill="none" stroke="rgba(56,189,248,0.25)" stroke-width="3"/>
+          <circle cx="0" cy="0" r="24" fill="none" stroke="#38bdf8" stroke-width="3"
+            stroke-dasharray="${Math.round(missileRatio * 150)} 151" transform="rotate(-90)"/>
+          <line x1="-8" y1="0" x2="8" y2="0" stroke="#38bdf8" stroke-width="1.5"/>
+          <line x1="0" y1="-8" x2="0" y2="8" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="0" y="38" text-anchor="middle" fill="#7dd3fc" font-size="11" font-family="monospace">${state.missiles}</text>
+        </g>
+
+        <!-- 바이저 글래스 투영 데이터 (고정 박스 없이 반투명 유리 반사 느낌) -->
+        <g opacity="0.78" font-family="monospace">
+          <text x="80" y="72" fill="${hpRatio > 0.3 ? '#4ade80' : '#f87171'}" font-size="13" font-weight="bold">VISOR INTEGRITY: ${Math.round(hpRatio * 100)}% (${state.hp})</text>
+          <text x="80" y="92" fill="#c084fc" font-size="12">NEURAL EXP: ${state.exp}%</text>
+          <text x="1200" y="72" text-anchor="end" fill="#7dd3fc" font-size="12">OPTIC REFRESH: ${state.fps}Hz</text>
+
+          <!-- 바이저 우상단 와이어프레임 미니맵 -->
+          <g transform="translate(1090, 84)">
+            ${mapRooms.map((row, r) => row.map((cell, c) => {
+              if (!cell) return '';
+              const stroke = cell === 2 ? '#4ade80' : (cell === 3 ? '#facc15' : '#38bdf8');
+              return `<rect x="${c * 20}" y="${r * 14}" width="18" height="12" fill="none" stroke="${stroke}" stroke-width="1.2"/>`;
+            }).join('')).join('')}
+          </g>
+
+          <text x="80" y="656" fill="#fef08a" font-size="13">>> TARGET: ${state.quest}</text>
+          <text x="1200" y="656" text-anchor="end" fill="#e2e8f0" font-size="13">PTS ${state.score} // CR ${state.gold}</text>
+        </g>
+      ` : ''}
+    `;
+
+    svg.innerHTML = out;
+  }
+
+  // ==================== 래스터 (Pixel Canvas 320x180) 렌더링 ====================
+  function renderRaster() {
+    const scale = 0.25; // 1280x720 -> 320x180 도트 해상도
+    const w = 320;
+    const h = 180;
+    const p = state.player;
+    const px = Math.round(p.x * scale);
+    const py = Math.round(p.y * scale);
+    const hpRatio = state.hp / state.maxHp;
+    const missileRatio = state.missiles / state.maxMissiles;
+
+    // 배경
+    ctx.fillStyle = '#08111e';
+    ctx.fillRect(0, 0, w, h);
+
+    // 도트 그리드 라인
+    ctx.fillStyle = '#0f2137';
+    for (let x = 0; x < w; x += 32) ctx.fillRect(x, 0, 1, h);
+    for (let y = 0; y < h; y += 32) ctx.fillRect(0, y, w, 1);
+
+    // 배경 파이프
+    ctx.fillStyle = '#132a42';
+    ctx.fillRect(22, 0, 7, 140);
+    ctx.fillRect(288, 0, 7, 140);
+
+    // 배경 터미널 (디제틱용)
+    const tx = 138, ty = 56;
+    ctx.fillStyle = '#0a1829';
+    ctx.fillRect(tx, ty, 45, 34);
+    ctx.strokeStyle = state.uiType === 'diegetic' ? '#38bdf8' : '#1e3a5f';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx + 0.5, ty + 0.5, 44, 33);
+
+    if (state.uiType === 'diegetic') {
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '5px monospace';
+      ctx.fillText(`FPS:${state.fps}`, tx + 3, ty + 7);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(`G:${state.gold}`, tx + 3, ty + 13);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`S:${state.score}`, tx + 3, ty + 19);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillText(`E:${state.exp}%`, tx + 26, ty + 7);
+      // 터미널 내부 픽셀 미니맵
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 5; c++) {
+          const cell = mapRooms[r][c];
+          if (!cell) continue;
+          ctx.fillStyle = cell === 2 ? '#38bdf8' : (cell === 3 ? '#facc15' : '#1d4ed8');
+          ctx.fillRect(tx + 4 + c * 4, ty + 21 + r * 3, 3, 2);
+        }
+      }
+    }
+
+    // 목표 모프 볼 아이템
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(230, 44, 5, 5);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(231, 45, 3, 3);
+
+    // 플랫포머 지형
+    for (const pl of platforms) {
+      const rx = Math.round(pl.x * scale);
+      const ry = Math.round(pl.y * scale);
+      const rw = Math.round(pl.w * scale);
+      const rh = Math.round(pl.h * scale);
+      ctx.fillStyle = '#1b3148';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(rx, ry, rw, 1);
+    }
+
+    // 공간형(Spatial): 발밑 픽셀 링
+    if (state.uiType === 'spatial') {
+      ctx.strokeStyle = '#22c55e';
+      ctx.strokeRect(px - 12, py - 2, Math.max(2, Math.round(24 * hpRatio)), 3);
+      ctx.strokeStyle = '#a855f7';
+      ctx.strokeRect(px - 14, py + 2, Math.max(2, Math.round(28 * (state.exp / 100))), 2);
+    }
+
+    // 픽셀 메트로이드 헌터 캐릭터
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(p.facing, 1);
+    const flash = p.flash > 0;
+    // 다리
+    ctx.fillStyle = flash ? '#ffffff' : '#991b1b';
+    ctx.fillRect(-3, -8, 2, 8);
+    ctx.fillRect(1, -8, 2, 8);
+    // 몸통
+    ctx.fillStyle = flash ? '#ffffff' : '#ea580c';
+    ctx.fillRect(-4, -17, 8, 9);
+    // 어깨
+    ctx.fillStyle = flash ? '#ffffff' : '#dc2626';
+    ctx.fillRect(-5, -17, 4, 4);
+    // 헬멧 & 바이저
+    ctx.fillRect(-3, -23, 6, 6);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(1, -21, 3, 2);
+    // 암 캐논
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(3, -15, 7, 4);
+
+    // 디제틱(Diegetic): 슈트 등받이 체력 셀 & 암 캐논 탄약 픽셀
+    if (state.uiType === 'diegetic') {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-6, -17, 2, 8);
+      const cellH = Math.round(8 * hpRatio);
+      ctx.fillStyle = hpRatio > 0.3 ? '#22c55e' : '#ef4444';
+      ctx.fillRect(-6, -9 - cellH, 2, cellH);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(3, -17, Math.round(7 * missileRatio), 1);
+    }
+    ctx.restore();
+
+    // 공간형(Spatial): 캐릭터 위 픽셀 HUD & 웨이포인트
+    if (state.uiType === 'spatial') {
+      ctx.fillStyle = 'rgba(9,21,34,0.85)';
+      ctx.fillRect(px - 18, py - 38, 36, 12);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '5px monospace';
+      ctx.fillText(`M:${state.missiles} ${state.fps}F`, px - 16, py - 32);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(`${state.gold}G`, px - 16, py - 27);
+
+      // 목표 웨이포인트 픽셀 화살표
+      const bob = Math.round(Math.sin(state.time * 3) * 1.5);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(230, 34 + bob, 5, 2);
+      ctx.fillRect(231, 36 + bob, 3, 2);
+      ctx.fillRect(232, 38 + bob, 1, 2);
+    }
+
+    // 미사일 & 파티클
+    for (const pr of state.projectiles) {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(Math.round(pr.x * scale) - 3, Math.round(pr.y * scale) - 1, 6, 2);
+    }
+    for (const pt of state.particles) {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x * scale), Math.round(pt.y * scale), 1, 1);
+    }
+
+    // ==================== 비디제틱 (Non-Diegetic) 픽셀 HUD ====================
+    if (state.uiType === 'non-diegetic') {
+      ctx.fillStyle = 'rgba(8, 15, 26, 0.88)';
+      ctx.fillRect(6, 6, 86, 24);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeRect(6.5, 6.5, 85, 23);
+
+      // 에너지 탱크 픽셀
+      ctx.fillStyle = state.hp >= 100 ? '#38bdf8' : '#1e293b';
+      ctx.fillRect(9, 9, 4, 4);
+      ctx.fillStyle = state.hp >= 199 ? '#38bdf8' : '#1e293b';
+      ctx.fillRect(14, 9, 4, 4);
+
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '6px monospace';
+      ctx.fillText(`E:${state.hp}`, 20, 13);
+
+      // 체력 바
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(9, 15, 46, 4);
+      ctx.fillStyle = hpRatio > 0.3 ? '#22c55e' : '#ef4444';
+      ctx.fillRect(9, 15, Math.round(46 * ((state.hp % 100) / 100 || (state.hp > 0 ? 1 : 0))), 4);
+
+      // 미사일 슬롯
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`MSL:${state.missiles}`, 59, 13);
+
+      // 경험치 바
+      ctx.fillStyle = '#a855f7';
+      ctx.fillRect(9, 22, Math.round(80 * (state.exp / 100)), 3);
+
+      // 우상단 픽셀 미니맵 & FPS
+      ctx.fillStyle = 'rgba(8, 15, 26, 0.88)';
+      ctx.fillRect(266, 6, 48, 30);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeRect(266.5, 6.5, 47, 29);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText(`${state.fps}FPS`, 270, 13);
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 5; c++) {
+          const cell = mapRooms[r][c];
+          ctx.fillStyle = cell === 0 ? '#0f172a' : (cell === 2 ? '#38bdf8' : (cell === 3 ? '#facc15' : '#1d4ed8'));
+          ctx.fillRect(272 + c * 7, 15 + r * 4, 6, 3);
+        }
+      }
+
+      // 하단 퀘스트/점수/골드
+      ctx.fillStyle = 'rgba(8, 15, 26, 0.9)';
+      ctx.fillRect(6, 162, 308, 12);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(`OBJ:모프볼 확보`, 10, 170);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`SCR:${state.score}`, 185, 170);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(`G:${state.gold}`, 265, 170);
+    }
+
+    // ==================== 메타 (Meta) 픽셀 UI ====================
+    if (state.uiType === 'meta') {
+      // 체력 경고 테두리
+      if (hpRatio < 0.7) {
+        ctx.strokeStyle = `rgba(239, 68, 68, ${Math.max(0.25, 1 - hpRatio)})`;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, w - 4, h - 4);
+        ctx.lineWidth = 1;
+      }
+      // 바이저 프레임 실루엣
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.strokeRect(10.5, 8.5, w - 21, h - 17);
+
+      // 조준선 주변 탄약 픽셀 게이지
+      const cx = px + p.facing * 24;
+      const cy = py - 13;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(cx - 2, cy, 5, 1);
+      ctx.fillRect(cx, cy - 2, 1, 5);
+      ctx.fillRect(cx - 5, cy + 5, Math.round(10 * missileRatio), 1);
+
+      // 반투명 바이저 데이터
+      ctx.font = '5px monospace';
+      ctx.fillStyle = hpRatio > 0.3 ? '#4ade80' : '#f87171';
+      ctx.fillText(`SUIT:${Math.round(hpRatio * 100)}% EXP:${state.exp}%`, 15, 16);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(`${state.fps}Hz`, 286, 16);
+
+      // 우상단 와이어 미니맵
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 5; c++) {
+          const cell = mapRooms[r][c];
+          if (!cell) continue;
+          ctx.strokeStyle = cell === 2 ? '#4ade80' : (cell === 3 ? '#facc15' : '#38bdf8');
+          ctx.strokeRect(274.5 + c * 6, 19.5 + r * 4, 5, 3);
+        }
+      }
+
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(`>> 모프 볼 모듈 확보`, 15, 166);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`PTS:${state.score} CR:${state.gold}`, 225, 166);
+    }
+  }
+
+  function loop(now) {
+    state.frameCounter++;
+    if (now - state.fpsTimer >= 500) {
+      state.fps = Math.min(60, Math.round((state.frameCounter * 1000) / (now - state.fpsTimer)));
+      state.frameCounter = 0;
+      state.fpsTimer = now;
+    }
+
+    updatePhysics();
+    if (state.renderMode === 'vector') {
+      renderVector();
+    } else {
+      renderRaster();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  updateDesc();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
